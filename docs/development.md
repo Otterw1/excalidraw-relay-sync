@@ -1,0 +1,369 @@
+# Entwicklung
+
+Diese Seite richtet sich an alle, die den Code ändern, bauen oder prüfen. Sie
+beschreibt den aktuellen Stand von Version **0.1.0**, die Invarianten, die
+Tests und das manuelle Prüfprotokoll, das in dieser Umgebung nicht ausgeführt
+werden konnte.
+
+## 1. Werkzeuge
+
+| Werkzeug | Version | Verwendung |
+|---|---|---|
+| [Bun](https://bun.sh) | 1.4.2 (getestet) | Installieren, Testen, Bundeln |
+| TypeScript | 5.7.3 | `tsc --noEmit`, strict |
+| `obsidian`-Typen | 1.8.7 | öffentliche Obsidian-API |
+| `lz-string` | 1.5.0 | LZString für `compressed-json` |
+
+Node.js wird zum Bauen nicht benötigt. Das Bundle ist CommonJS
+(`--format cjs`), weil Obsidian `main.js` so lädt; `obsidian` bleibt external
+und wird von der App bereitgestellt. ✅ (`package.json`, `bun run build`)
+
+`tsconfig.json` ist strict und verbietet unter anderem implizites `any`,
+ungenutzte Locals/Parameter und Fallthrough in `switch`. Es gibt keine
+`// @ts-ignore`- oder `any`-Ausnahmen im Quellcode. ✅
+
+## 2. Einrichten und prüfen
+
+```bash
+bun install
+bun run typecheck   # tsc --noEmit (strict)
+bun test            # alle Unit-Tests
+bun run build       # typecheck + minifiziertes main.js
+bun run dev         # Bundle mit Sourcemap im Watch-Modus
+```
+
+Stand 0.1.0:
+
+| Prüfung | Ergebnis |
+|---|---|
+| `bun run typecheck` | Exit 0 |
+| `bun test` | 204 Tests, 0 Fehler, 565 `expect()`-Aufrufe, 14 Dateien |
+| `bun run build` | Exit 0, 21 Module, `main.js` 43.406 Bytes |
+| Obsidian-Laufzeit | **nicht ausgeführt** |
+
+`bun test` benötigt kein Obsidian; alle Entscheidungen mit Datenverlustrisiko
+sind in Obsidian-freie Module ausgelagert und werden mit Fakes getestet. ✅
+(`tests/AutoDecompress.test.ts`, `tests/ExcalidrawAdapter.test.ts`)
+
+## 3. Aufbau
+
+```text
+src/
+├── main.ts                          Lebenszyklus, Verdrahtung, Befehle, Vault-Adapter
+├── relay/
+│   ├── relay-plugin-api.d.ts        Relays Vertrag, unverändert übernommen
+│   ├── RelayCompatibility.ts        strukturelle Fähigkeitsprüfung
+│   ├── RelayConnector.ts            Discovery, api-ready, Nutzer, kein Caching
+│   └── RelayTextViewRegistration.ts die einzige Übergabe an Relay
+├── excalidraw/
+│   ├── ExcalidrawAdapter.ts         offene Zeichnungen, View-Felder, Save-Anfrage
+│   ├── AutoDecompress.ts            Umwandlungs-Zustandsautomat
+│   ├── CompressionPolicy.ts         sessionweiser compress-Schalter
+│   ├── SceneFormat.ts               Format-/Mergebarkeitsanalyse
+│   ├── SceneDecompress.ts           LZString-Blob → json-Fence
+│   └── ExcalidrawCompression.ts     Lese-/Schreibzugriff auf compress
+├── settings/                        Einstellungen + Tab
+├── status/
+│   ├── SyncState.ts                 reine Status-/Warnlogik
+│   ├── Diagnostics.ts               Zeilen des Diagnosefensters
+│   ├── DrawingReport.ts             Text des Prüfbefehls
+│   └── ConversionReport.ts          Hinweise + Reporter der Umwandlung
+├── ui/
+│   ├── StatusBar.ts                 Statusanzeige, anklickbar
+│   └── DiagnosticsModal.ts          Diagnosefenster mit Kopierknopf
+└── utils/
+    ├── Logger.ts
+    └── records.ts
+```
+
+Die Tests liegen flach unter `tests/` und entsprechen den Modulen:
+
+| Testdatei | Prüft |
+|---|---|
+| `AutoDecompress.test.ts` | Zustandsautomat, Dirty-Save, Live-View-Guard, In-flight, Retries, Status |
+| `ExcalidrawAdapter.test.ts` | View-Erkennung, Save-Request, Dirty-Views |
+| `SceneFormat.test.ts` | Frontmatter, Fences, Elementzählung, Probleme |
+| `SceneDecompress.test.ts` | LZString, Validierung, Randfälle |
+| `CompressionPolicy.test.ts` | Override, Re-Assertion, Release |
+| `ExcalidrawCompression.test.ts` | Lesen/Schreiben von `settings.compress` |
+| `RelayCompatibility.test.ts` | API-Erkennung, fehlende Methoden |
+| `RelayConnector.test.ts` | Discovery, api-ready, Nutzer, Dispose |
+| `RelayTextViewRegistration.test.ts` | register/unregister, Idempotenz, Fehler |
+| `Settings.test.ts` | Defaults, Koerzierung, fremde Daten |
+| `SyncState.test.ts` | alle Status-/Warnkombinationen |
+| `Diagnostics.test.ts` | Zeilen, Texte, Optionen |
+| `DrawingReport.test.ts` | Prüfbericht |
+| `ConversionReport.test.ts` | Hinweistexte, einmalige Zustellung |
+
+## 4. Architektur und Lebenszyklus
+
+```text
+Obsidian
+  │  lädt main.js
+  ▼
+ExcalidrawRelaySyncPlugin
+  ├─ RelayConnector ──────► app.plugins.plugins["system3-relay"].api
+  │                          (nie gecacht; api-ready → neu auflösen)
+  ├─ RelayTextViewRegistration ──► api.v0.registerTextView(pluginId, "excalidraw")
+  ├─ AutoDecompressor ────► offene Excalidraw-Views + vault.process
+  ├─ CompressionPolicy ───► ExcalidrawPlugin.settings.compress (nur Speicher)
+  ├─ SyncStatusBar ───────► StatusState aus reinen Eingaben
+  └─ DiagnosticsModal ────► Facts + letzter Umwandlungsversuch
+```
+
+Ablauf beim Laden:
+
+1. Einstellungen laden und koerzieren. ✅ (`loadSettings`)
+2. Statusanzeige, Ribbon-Symbol, Befehle und Einstellungen-Tab anlegen.
+3. Relay-Connector starten; `system3-relay:api-ready` abonnieren.
+4. Auf `onLayoutReady` und Workspace-/Modify-Ereignisse einen verzögerten
+   Refresh planen (120 ms). ✅ (`scheduleRefresh`)
+5. Refresh: Relay-Fähigkeit lesen, Registrierung synchronisieren,
+   Kompressions-Override anwenden, Status setzen, offene Zeichnungen
+   analysieren und Auto-Decompress anbieten.
+
+Beim Entladen:
+
+1. Refresh-Timer löschen, Analyse-Token erhöhen (laufende Analyse darf nichts
+   mehr schreiben).
+2. Registrierung zurückgeben, falls Relay erreichbar ist.
+3. Kompressions-Override freigeben, Connector entsorgen, Statusanzeige
+   entfernen. ✅ (`onunload`)
+
+## 5. Invarianten
+
+Diese Regeln sind keine Stilfragen; sie schützen Daten oder die
+Echo-Unterdrückung von Relay.
+
+1. **Nur öffentliche APIs.** Kein Import von Relay- oder
+   Excalidraw-Modulen, kein Zugriff auf `_liveViews`, `sharedFolders`, `Y.Doc`,
+   `excalidrawData` oder `scene`. Gelesen werden `plugin.api.v0`,
+   `getViewType()`, `file`, `data`, `isDirty()`, `manifest.version` und
+   `settings.compress`. ✅
+2. **Kein Monkey-Patch.** Relay patcht `setViewData`/`requestSave` bereits;
+   ein zweiter Patch würde die Echo-Unterdrückung brechen. ✅
+3. **Ein laufender Schreiber.** Excalidraw besitzt den Speicherpfad. Das
+   Plugin schreibt nur den dekomprimierten Text einer sauberen Ansicht
+   (mit Text-Gleichheits-Guard) oder bittet eine einzelne dirty Ansicht, sich
+   selbst zu speichern. ✅
+4. **Nie ungespeicherte Änderungen überschreiben.** Vor jedem Schreiben wird
+   `isDirty()` aller offenen Views geprüft; bei einem unbekannten Zustand wird
+   nichts geschrieben. Vor dem Dirty-Save werden die Live-Views erneut
+   gelistet. ✅
+5. **Datei ist die Wahrheit.** `readFresh` über `vault.read` umgeht den Cache,
+   wenn geprüft wird, ob ein erzwungener Save tatsächlich geschrieben hat. ✅
+6. **API nie cachen.** Relay entwertet alte API-Objekte; jeder Zugriff löst
+   frisch auf. ✅
+7. **Kein Netzwerk, kein Timer, kein Watcher.** Refreshs hängen an
+   Workspace-/Vault-Ereignissen; es gibt keinen Polling-Loop. ✅
+8. **Settings sind total.** `coerceSettings` akzeptiert jedes `unknown` und
+   liefert immer ein vollständiges Objekt. ✅
+9. **Kein `any`, keine Stilllegung von Prüfungen.** Der Compiler läuft strict;
+   Grenzen werden über `unknown` + Prüfungen oder eine dokumentierte
+   Cast-Grenze gelöst (`asRelayApi`). ✅
+10. **Dokumentation mit Quellen.** Verhaltensänderungen ziehen README und die
+    betroffene Dokumentseite nach; jede technische Aussage bekommt eine
+    Kennzeichnung. ✅ (siehe [Dokumentationsindex](README.md))
+
+## 6. Datenfluss im Detail
+
+### 6.1 Lokaler Save
+
+1. Excalidraw ruft seinen Speicherpfad auf; Relays gepatchtes `requestSave`
+   liest `view.getViewData()`. ✅ (`src/TextViewPlugin.ts`)
+2. Relay bildet den Textdiff und schreibt ihn in `Y.Text("contents")`.
+3. Relay überträgt das Yjs-Update; Excalidraw schreibt die Datei lokal.
+
+Das Plugin ist an diesem Pfad **nicht** beteiligt. ✅
+
+### 6.2 Remote-Update
+
+1. Relay wendet das Yjs-Update an.
+2. Der `YText`-Observer ruft `view.setViewData(text, false)`.
+3. Excalidraw lädt die Szene neu und speichert nativ.
+4. Relay setzt `tracking = true`.
+
+Das ist ein vollständiges Neuladen, kein Element-Update. ✅ Quelle / 🟡
+Laufzeit (`docs/synchronization-flow.md` §3)
+
+### 6.3 Auto-Decompress
+
+Der Zustandsautomat (`AutoDecompressor.run`) hat diese Reihenfolge:
+
+1. Feature aktiv? Sonst `disabled`.
+2. Pfad früher hart gescheitert? Sonst `failed-earlier`.
+3. Bereits konvertiert? Retry-Budget und Kompressionszustand prüfen
+   (`retry-limit`, `compression-on`).
+4. Datei lesen; Fehler → `read-error` (hart).
+5. Datei weg → `file-missing`.
+6. Dirty-Zustand:
+   - `dirty` → `saveDirtyDrawing`; wenn nicht anwendbar → `dirty`
+   - `unknown` → `dirty-check-unavailable`
+7. Dekomprimieren und validieren; Fehler → hart.
+8. `vault.process` mit erneuter Prüfung von Text, Feature, Dirty-State und
+   Live-View-Set.
+9. Ergebnis `written` → `decompressed`; sonst differenzierter Skip.
+
+Der Dirty-Save (`saveDirtyDrawing`) prüft zusätzlich:
+
+- Fence ist `compressed-json`,
+- Excalidraws Kompression ist `false`,
+- genau eine dirty View,
+- View-Pfad und geladener Text passen zur Datei,
+- Payload ist gültig,
+- Datei ist frisch unverändert,
+- Feature und Kompression sind noch im gewünschten Zustand,
+- Live-View-Set und Dirty-View sind unverändert,
+- nach dem Save ist die Datei wirklich `json`; sonst `save-error` oder
+  `save-did-not-decompress`.
+
+✅ (`src/excalidraw/AutoDecompress.ts`)
+
+### 6.4 Kompressions-Override
+
+`CompressionPolicy.apply(active)` liest Excalidraws aktuellen Wert, setzt ihn
+bei Bedarf auf `false` und merkt sich, ob das Plugin ihn gesetzt hat. Bei
+jedem Refresh wird erneut gelesen und ggf. erneut ausgeschaltet
+(`re-disabled`). `release()` schreibt **nie** `true` zurück. ✅
+(`src/excalidraw/CompressionPolicy.ts`)
+
+## 7. Eine Einstellung hinzufügen
+
+1. Feld in `RelaySyncSettings` ergänzen. ✅ (`src/settings/Settings.ts`)
+2. Standardwert in `DEFAULT_SETTINGS` setzen.
+3. Schlüssel in `BOOLEAN_KEYS` aufnehmen (nur boolesche Einstellungen).
+4. `Setting` im Tab ergänzen, mit `setName`, `setDesc`, `addToggle` und
+   `this.display()` nach der Änderung. ✅ (`src/settings/SettingsTab.ts`)
+5. Falls die Einstellung das Verhalten ändert: in `main.ts` verdrahten und
+   beim Wiedereinschalten ggf. `autoDecompressor.reset()` /
+   `conversionReporter.reset()` aufrufen.
+6. Tests in `tests/Settings.test.ts` und – bei Verhalten – im betroffenen
+   Modul ergänzen.
+7. README-Tabelle und [Benutzerhandbuch](user-guide.md) aktualisieren.
+
+## 8. Bauen und veröffentlichen
+
+```bash
+# Version in manifest.json und versions.json erhöhen
+bun run build
+git add main.js manifest.json versions.json
+git commit -m "Release 0.1.1"
+git tag -a 0.1.1 -m "0.1.1"
+git push origin main --tags
+```
+
+Der Tag **ohne** `v` muss exakt der `version` in `manifest.json` entsprechen.
+Der Workflow `.github/workflows/release.yml` baut mit Bun, prüft die
+Tag-Gleichheit, erzeugt eine Build-Attestation und legt einen **Draft**-Release
+mit `main.js`, `manifest.json` und `styles.css` an. Der Draft wird manuell
+geprüft und veröffentlicht. ✅ (Workflow; auf GitHub **nicht ausgeführt**)
+
+Manuell ohne Workflow:
+
+```bash
+bun run build
+gh release create 0.1.0 --title 0.1.0 main.js manifest.json styles.css
+```
+
+Die vollständige Einreichung steht in [Veröffentlichung](publishing.md).
+
+## 9. Manuelles Prüfprotokoll
+
+Diese Prüfungen konnten in der Entwicklungsumgebung **nicht** ausgeführt
+werden, weil keine laufende Obsidian-Instanz mit Relay und Excalidraw und kein
+zweites Gerät verfügbar waren. Sie sind offen, nicht bestanden. Wer sie
+ausführt, trägt das Ergebnis in [Kompatibilität §5](compatibility.md#5-getestete-umgebungen)
+und die Beobachtungen hier ein.
+
+### 9.1 Ein Gerät, komprimierte Zeichnung
+
+Vorbereitung: eine `.excalidraw.md` mit `compressed-json` und mindestens einem
+Element; Relay und Excalidraw aktiv; Auto-Decompress und Live Sync an.
+
+1. Zeichnung öffnen. Erwartet: Status `Relay · <Name>`; Diagnose
+   `View registration: active`.
+2. Diagnose nach dem ersten Refresh: `Drawing storage: json`,
+   `Drawing elements: <n>`, `Drawing mergeable through Relay: yes`,
+   `Auto-decompress last attempt: decompressed` (oder `saved`).
+3. Datei in einem Texteditor prüfen: Die erste Fence nach `## Drawing` ist
+   `json`; Frontmatter und `## Text Elements` sind unverändert.
+4. Zeichnung bearbeiten und speichern. Erwartet: Datei bleibt `json`;
+   `Excalidraw JSON compression: off`.
+5. Auto-Decompress aus, Zeichnung bearbeiten, speichern. Erwartet: Datei kann
+   wieder `compressed-json` werden (Excalidraws Einstellung), Plugin schreibt
+   nicht mehr um.
+6. Auto-Decompress wieder an. Erwartet: erneute Umwandlung; Status wird
+   wieder `json`.
+
+### 9.2 Dirty-Ansicht
+
+1. Zeichnung öffnen und ändern, **nicht** speichern.
+2. Diagnose: `Auto-decompress last attempt: saved` (wenn Excalidraw die
+   Ansicht speichern konnte) oder `skipped: unsaved changes`.
+3. Erwartet: keine Änderung geht verloren; die Datei ist nach dem Save `json`.
+4. Zwei Panes derselben Datei öffnen, beide ändern. Erwartet: Plugin schreibt
+   nicht; `skipped: unsaved changes`; nach dem Speichern beider Panes wird
+   beim nächsten Modify erneut geprüft.
+
+### 9.3 Zwei Geräte
+
+1. Beide Geräte öffnen dieselbe Zeichnung in einem geteilten Ordner.
+2. Gerät A zeichnet ein Rechteck. Erwartet: Gerät B sieht es nach Relays
+   Update; die Szene wird neu geladen.
+3. Gerät B ändert die Farbe eines anderen Elements. Erwartet: beide
+   Änderungen bleiben.
+4. Beide ändern dasselbe Element gleichzeitig. Erwartet: eine Änderung kann
+   verloren gehen (dokumentierte Grenze, kein Bug).
+5. Cursor/Selektion prüfen. Erwartet: keine Übertragung; die Diagnose nennt
+   `Live cursors: not available`.
+6. Verbindung auf einem Gerät trennen, zeichnen, wieder verbinden. Erwartet:
+   Relay synchronisiert; das Plugin verliert nichts.
+
+### 9.4 Fehlerfälle
+
+| Fall | Vorbereitung | Erwartung |
+|---|---|---|
+| Relay fehlt | Relay deaktivieren | Status `no Relay`; keine Warnung; Zeichnung funktioniert |
+| Relay zu alt | `registerTextView` entfernen/faken | Status `unsupported Relay` |
+| Excalidraw fehlt | Excalidraw deaktivieren | Status `no Excalidraw` |
+| Datei gesperrt | Datei schreibgeschützt | `write-error`; keine Endlosschleife |
+| Datei korrupt | Blob absichtlich beschädigen | `corrupted`; kein automatischer Retry; Meldung |
+| Fremder Schreiber | Datei während der Umwandlung ändern | `changed-during-write`; andere Änderung gewinnt |
+| Mehrere Panes | zwei Views, beide dirty | kein Schreiben; `dirty` |
+| Kompression an | Excalidraw-Einstellung während der Sitzung an | `compression-on` oder erneutes Ausschalten |
+
+## 10. Debugging
+
+1. **Debug logging** in den Plugin-Einstellungen einschalten.
+2. Entwicklerkonsole öffnen (`Strg`/`Cmd` + `Shift` + `I`).
+3. Nach `[excalidraw-relay-sync]` filtern.
+4. Diagnosefenster öffnen und **Copy** benutzen; die Zeilen sind stabil und
+   contain keine Zeichnungsinhalte.
+5. Bei einem API-Problem: `Relay API methods` und `Relay API missing` prüfen;
+   bei einem Registrierungsproblem `Last registration error`.
+
+Der Logger schreibt nur in die Konsole und ist ohne Debug-Flag still. ✅
+(`src/utils/Logger.ts`)
+
+## 11. Beiträge
+
+- Änderungen klein halten und auf eine Ursache begrenzen.
+- Keine neuen Laufzeitabhängigkeiten ohne Not; `lz-string` ist die einzige.
+- Keine internen APIs „nur zum Ausprobieren“.
+- Tests für jede Entscheidung, die eine Datei schreiben oder eine Meldung
+  unterdrücken könnte.
+- `bun run typecheck`, `bun test`, `bun run build` vor dem Commit.
+- Dokumentation mitziehen; neue technische Aussagen kennzeichnen und belegen.
+- Keine Secrets, keine Zugangsdaten, keine `.env`-Dateien committen.
+
+## 12. Bekannte Lücken
+
+| Lücke | Warum sie bleibt |
+|---|---|
+| Keine Obsidian-Laufzeittests | Die Umgebung hat keine steuerbare Obsidian-Instanz; die Logik ist stattdessen Obsidian-frei getestet. |
+| Keine Zwei-Geräte-Tests | kein zweites Gerät/Relay-Server verfügbar |
+| Keine Latenzmessung | Relay und Netzwerk nicht instrumentiert; keine Zahl wird behauptet. |
+| Keine Element-CRDT | öffentliche API gibt sie nicht her; Vorschlag in [relay-api-requirements.md](relay-api-requirements.md). |
+| Keine Presence | dito. |
+| `saveWithOutcome`-Fallback nicht live geprüft | Excalidraw 2.29.4 hat `save`; der Fallback ist nur für ältere Views. |
+| Mobile nicht geprüft | keine Testumgebung. |

@@ -1,0 +1,23 @@
+{
+  "name": "excalidraw-relay-sync",
+  "version": "0.1.0",
+  "description": "Obsidian plugin that makes Excalidraw drawings collaborate live through Relay's public plugin API.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Excalidraw Relay Sync contributors",
+  "scripts": {
+    "dev": "bun build src/main.ts --outfile main.js --target node --format cjs --external obsidian --sourcemap --watch",
+    "build": "bun run typecheck && bun build src/main.ts --outfile main.js --target node --format cjs --external obsidian --minify",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "obsidian": "^1.8.7",
+    "typescript": "^5.7.3"
+  },
+  "dependencies": {
+    "lz-string": "^1.5.0"
+  }
+}

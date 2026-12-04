@@ -1,0 +1,355 @@
+# Veröffentlichung: GitHub-Repository und Obsidian-Einreichung
+
+Diese Seite beschreibt, wie aus diesem Arbeitsstand ein öffentliches
+GitHub-Repository und ein Eintrag im offiziellen Obsidian-Community-Verzeichnis
+wird. Sie ist für Maintainer geschrieben und enthält den aktuellen Stand,
+damit niemand einen Schritt für erledigt hält, der es nicht ist.
+
+## 1. Aktueller Stand (4. Dezember 2026)
+
+| Schritt | Stand |
+|---|---|
+| Quellcode, Tests, Build | fertig; 204 Tests, Typecheck und Build grün |
+| README, LICENSE, Manifest, Versionsdatei | fertig |
+| Release-Workflow | angelegt, auf GitHub **nicht ausgeführt** |
+| lokales Git-Repository | angelegt und committet (siehe §3) |
+| öffentliches GitHub-Repository | **noch nicht vorhanden** |
+| GitHub-Release 0.1.0 | **noch nicht vorhanden** |
+| Einreichung bei Obsidian | **noch nicht erfolgt** |
+| Review durch Obsidian | **noch nicht erfolgt** |
+
+Der Grund für die letzten vier Zeilen ist derselbe: Auf diesem Rechner sind
+**keine GitHub-Zugangsdaten** vorhanden (kein `gh`, kein Token, kein
+gespeicherter Git-Credential, kein SSH-Schlüssel). Ein öffentliches Repository
+lässt sich nur mit dem GitHub-Konto des Maintainers anlegen; die Einreichung
+bei Obsidian verlangt zusätzlich ein verknüpftes Obsidian-Konto. Beides kann
+der Agent nicht im Namen des Nutzers tun. Die Befehle und Formularwerte unten
+sind vollständig vorbereitet.
+
+## 2. Was Obsidian für die Einreichung verlangt
+
+Offizielle Quellen: [Submit your plugin](https://docs.obsidian.md/Plugins/Releasing/Submit%20your%20plugin),
+[Submission requirements for plugins](https://docs.obsidian.md/Plugins/Releasing/Submission%20requirements%20for%20plugins)
+und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/Releasing/Release%20your%20plugin%20with%20GitHub%20Actions).
+
+| Anforderung | Umsetzung in diesem Repository | Status |
+|---|---|---|
+| öffentliches GitHub-Repository mit Quellcode | vorhanden, sobald gepusht | ⛔ bis §3 |
+| `README.md` im Wurzelverzeichnis, Zweck und Benutzung | `README.md` | ✅ |
+| `LICENSE` im Wurzelverzeichnis | `LICENSE` (MIT) | ✅ |
+| `manifest.json` im Wurzelverzeichnis | `manifest.json` | ✅ |
+| `version` im Format `x.y.z` | `0.1.0` | ✅ |
+| Release-Tag exakt gleich `version` | `0.1.0` (ohne `v`) | ⛔ bis §4 |
+| Release-Assets `main.js`, `manifest.json`, `styles.css` | gebaut bzw. vorhanden | ⛔ bis §4 |
+| Beschreibung ≤ 250 Zeichen, endet mit `.` | 102 Zeichen | ✅ |
+| `id` einzigartig, ohne `obsidian` | `excalidraw-relay-sync` | ✅ |
+| Name ohne „Obsidian“, nicht endend auf „Plugin“ | `Excalidraw Relay Sync` | ✅ |
+| `fundingUrl` nur für Spenden | nicht gesetzt | ✅ |
+| `isDesktopOnly` korrekt | `false`; keine Node-/Electron-API | ✅ |
+| Befehls-IDs ohne Plugin-ID | `check-current-drawing`, `show-relay-diagnostics` | ✅ |
+| kein Beispielcode aus dem Template | keiner | ✅ |
+| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ (Workflow) / ⛔ (nicht gelaufen) |
+
+Die Version im Manifest ist die Version, die Obsidian für die Installation
+verwendet. Sie muss zum Tag und zu `versions.json` passen.
+
+## 3. GitHub-Repository anlegen
+
+### 3.1 Variante A: GitHub CLI
+
+```bash
+gh auth login
+gh repo create excalidraw-relay-sync \
+  --public \
+  --source=. \
+  --remote=origin \
+  --description "Real-time collaboration for Excalidraw drawings in a Relay vault, using Relay's public plugin API." \
+  --push
+```
+
+`gh` ist auf diesem Rechner nicht installiert; die Variante setzt eine
+Installation und eine interaktive Anmeldung voraus. Danach prüfen:
+
+```bash
+git remote -v
+git log --oneline -1
+gh repo view --web
+```
+
+### 3.2 Variante B: Weboberfläche
+
+1. [github.com/new](https://github.com/new) öffnen.
+2. Owner wählen, Repository-Name `excalidraw-relay-sync`.
+3. **Public** wählen.
+4. **Kein** README, **keine** `.gitignore`, **keine** Lizenz initialisieren:
+   Diese Dateien sind bereits im lokalen Repository; ein Initial-Commit würde
+   den ersten Push ablehnen.
+5. **Create repository**.
+6. Lokal verbinden und pushen:
+
+```bash
+git remote add origin https://github.com/<owner>/excalidraw-relay-sync.git
+git branch -M main
+git push -u origin main
+```
+
+Beim ersten Push fragt Git nach Zugangsdaten. Ein Personal Access Token
+(classic mit `repo`, oder fine-grained mit `Contents: Read and write` für
+dieses Repository) oder ein SSH-Schlüssel funktioniert. Das Token gehört
+**nicht** in eine Datei im Repository und nicht in die Dokumentation.
+
+### 3.3 Repository-Beschreibung und Topics
+
+Beschreibung (GitHub, ≤ 350 Zeichen):
+
+```text
+Real-time collaboration for Excalidraw drawings in a Relay vault, using Relay's public plugin API. Converts compressed drawings to mergeable JSON and reports honestly what Relay can and cannot merge.
+```
+
+Topics:
+
+```text
+obsidian, obsidian-plugin, excalidraw, relay, collaboration, yjs, typescript
+```
+
+### 3.4 Was im Repository liegen muss
+
+```text
+.
+├── .github/workflows/release.yml
+├── .gitignore
+├── CHANGELOG.md
+├── LICENSE
+├── README.md
+├── bun.lock
+├── docs/
+├── main.js                 # gebaut, nicht ignoriert
+├── manifest.json
+├── package.json
+├── src/
+├── styles.css
+├── tests/
+├── tsconfig.json
+└── versions.json
+```
+
+`node_modules/` bleibt ignoriert. `main.js` wird bewusst mitversioniert, damit
+das Repository auch ohne Build installierbar ist und BRAT eine Datei im
+Repository findet; Obsidian selbst lädt die Release-Assets. ✅
+
+## 4. Release 0.1.0 bauen
+
+### 4.1 Version prüfen
+
+`manifest.json`:
+
+```json
+{
+  "id": "excalidraw-relay-sync",
+  "name": "Excalidraw Relay Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Collaborate on Excalidraw drawings in real time inside a Relay vault, using Relay's public plugin API.",
+  "author": "Excalidraw Relay Sync contributors",
+  "isDesktopOnly": false
+}
+```
+
+`versions.json`:
+
+```json
+{
+  "0.1.0": "1.5.0"
+}
+```
+
+Bei jeder neuen Version kommt ein Eintrag hinzu; alte Einträge bleiben, damit
+Obsidian für ältere App-Versionen die passende Plugin-Version findet. ✅
+(Obsidian-Dokumentation „How community plugins are pulled“)
+
+### 4.2 Bauen und prüfen
+
+```bash
+bun install --frozen-lockfile
+bun run typecheck
+bun test
+bun run build
+wc -c main.js   # 43406 bei 0.1.0
+```
+
+Der Build ist minifiziert und enthält 21 Module. `main.js` muss aus dem
+Quellcode dieses Tags gebaut sein; Obsidian prüft das im Review.
+
+### 4.3 Tag und Workflow
+
+```bash
+git add main.js manifest.json versions.json package.json CHANGELOG.md
+git commit -m "Release 0.1.0"
+git tag -a 0.1.0 -m "0.1.0"
+git push origin main
+git push origin 0.1.0
+```
+
+Der Workflow `.github/workflows/release.yml` läuft bei jedem Tag:
+
+1. prüft, dass Tag und `manifest.json`-Version gleich sind,
+2. installiert mit Bun 1.4.2 und `--frozen-lockfile`,
+3. baut `main.js`,
+4. erzeugt eine Build-Attestation für die drei Assets,
+5. legt einen **Draft**-Release mit `main.js`, `manifest.json` und
+   `styles.css` an.
+
+Danach auf GitHub **Releases → Draft → Edit** die Notizen prüfen und
+**Publish release** wählen. Der Draft ist noch kein Release; ohne
+Veröffentlichung findet Obsidian ihn nicht.
+
+Falls der Workflow nicht laufen darf, in **Settings → Actions → General →
+Workflow permissions** „Read and write permissions“ setzen. Der Workflow
+deklariert `contents: write` selbst; die Repository-Einstellung kann ihn
+trotzdem blockieren. ✅ (offizielle Anleitung)
+
+### 4.4 Manuell ohne Workflow
+
+```bash
+bun run build
+gh release create 0.1.0 \
+  --title "0.1.0" \
+  --notes-file CHANGELOG.md \
+  main.js manifest.json styles.css
+```
+
+Prüfen:
+
+- Tag ist `0.1.0`, nicht `v0.1.0`.
+- Alle drei Assets sind angehängt und nicht nur verlinkt.
+- `manifest.json` im Release hat `version: "0.1.0"`.
+- `main.js` ist nicht leer (43.406 Bytes bei 0.1.0).
+
+## 5. Bei Obsidian einreichen
+
+### 5.1 Voraussetzungen
+
+- GitHub-Konto, das das Repository besitzt.
+- Obsidian-Konto.
+- Das GitHub-Konto ist im Obsidian-Profil verknüpft; die Directory-Prüfung
+  muss die Repository-Inhaberschaft sehen können. ✅
+  ([Set up and claim](https://docs.obsidian.md/community-directory/set-up-and-claim))
+
+### 5.2 Ablauf
+
+1. [community.obsidian.md](https://community.obsidian.md) öffnen und mit dem
+   Obsidian-Konto anmelden.
+2. GitHub-Konto verknüpfen.
+3. **Plugins → New plugin**.
+4. Repository-URL eintragen:
+   `https://github.com/<owner>/excalidraw-relay-sync`.
+5. Owner wählen (der eigene Account oder eine Organisation).
+6. Die Developer Policies und die Bestätigung zur weiteren Betreuung
+   akzeptieren.
+7. **Submit**.
+
+Die Directory liest `manifest.json` am **HEAD des Standard-Branches**.
+Deshalb muss der Stand vor der Einreichung gepusht sein; ein lokaler Commit
+genügt nicht. ✅
+
+Der aktuelle offizielle Ablauf ist das Formular; ein Pull Request an
+`community-plugins.json` ist darin nicht vorgesehen und wäre ein veralteter
+Weg. ✅ (offizielle Dokumentation, Stand Dezember 2026)
+
+### 5.3 Automatisches Review
+
+Das Review prüft Manifest, Releases, Quellcode und Build. Ergebnisse sind
+Error, Warning, Recommendation oder Pass. Fehler werden im Directory angezeigt;
+das Plugin ist erst installierbar, wenn die Errors behoben sind. ✅
+
+Typische Punkte für dieses Plugin:
+
+| Prüfung | Erwartung |
+|---|---|
+| Manifest-Felder | alle Pflichtfelder, `id` ohne `obsidian`, Beschreibung ≤ 250 |
+| Release | Tag = Version, drei Assets vorhanden |
+| Quellcode | öffentlich, kein obfuscated Code, kein `eval`, keine Secrets |
+| Build | `bun run build` erzeugt das Release-`main.js` |
+| Netzwerk | keine Requests des Plugins; Relay bleibt separat |
+| Mobile | keine Node-/Electron-API, daher `isDesktopOnly: false` |
+| Befehle | IDs ohne Plugin-Präfix |
+
+Nach einer Korrektur wird eine **neue Version** veröffentlicht (z. B. 0.1.1);
+das Review liest den neuen Stand. Nur die Erstversion wird eingereicht,
+Updates laufen über GitHub-Releases. ✅
+
+### 5.4 Nach der Veröffentlichung
+
+- Nutzer installieren über **Einstellungen → Community-Plugins → Durchsuchen**.
+- Updates kommen aus GitHub-Releases; die Directory muss nicht erneut
+  kontaktiert werden.
+- Ankündigung: Obsidian-Forum „Share & showcase“ und Discord `#updates` (dafür
+  braucht es die Developer-Rolle). ✅
+
+## 6. BRAT als externer Installationsweg
+
+BRAT kann das Plugin direkt aus dem Repository installieren, sobald ein
+Release existiert. Es liest die Repository-Adresse, lädt das Release und legt
+den Plugin-Ordner an. ✅ ([BRAT](https://github.com/TfTHacker/obsidian42-brat))
+
+Das ist der schnellste Weg für Beta-Tester, bevor die Directory-Einreichung
+durch ist. Die Release-Assets müssen auch hier stimmen; BRAT ist kein Ersatz
+für den Release.
+
+## 7. Checkliste vor dem Push
+
+- [ ] `bun run typecheck` grün
+- [ ] `bun test` grün (204 Tests bei 0.1.0)
+- [ ] `bun run build` grün; `main.js` nicht leer
+- [ ] `manifest.json` und `versions.json` haben dieselbe Version
+- [ ] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
+- [ ] `LICENSE` vorhanden
+- [ ] keine Tokens, `.env`-Dateien, `node_modules` oder Screenshots mit
+      persönlichen Daten im Commit
+- [ ] `git status` sauber
+- [ ] Repository ist **public**
+- [ ] Release-Tag exakt gleich der Manifest-Version
+- [ ] Release-Assets `main.js`, `manifest.json`, `styles.css`
+- [ ] Draft-Release veröffentlicht, nicht nur angelegt
+- [ ] GitHub-Konto im Obsidian-Profil verknüpft
+- [ ] Manifest am HEAD des Standard-Branches gepusht
+- [ ] Einreichung abgeschickt und Review-Status geprüft
+
+## 8. Wenn das Review Fehler meldet
+
+| Meldung | Ursache | Lösung |
+|---|---|---|
+| `invalid identifier` | `id` enthält `obsidian` oder ist ungültig | ID ändern, Version erhöhen, neues Release |
+| `manifest version` / `release tag` | Tag ≠ Manifest-Version | Tag neu setzen oder Version erhöhen; Tag ohne `v` |
+| `missing main.js` | Asset fehlt | Release neu bauen und Asset anhängen |
+| `description too long` | > 250 Zeichen | Manifest kürzen, Version erhöhen |
+| Build-Fehler | `bun run build` scheitert | lokal reproduzieren, korrigieren, neu release |
+| „unable to verify build“ | Build-Ausgabe passt nicht zum Quellcode | aus dem Tag bauen, `main.js` committen, neu release |
+
+Nach jeder Änderung: Version erhöhen, bauen, committen, taggen, Release
+veröffentlichen, im Directory erneut prüfen lassen.
+
+## 9. Was der Agent nicht tun kann
+
+Ein öffentliches Repository anzulegen und ein Obsidian-Konto zu verknüpfen
+sind kontobezogene Aktionen. Auf diesem Rechner existieren weder
+GitHub-Zugangsdaten noch ein Obsidian-Login. Deshalb endet die Automatisierung
+an dieser Stelle bewusst:
+
+- Das lokale Repository ist vorbereitet und committet.
+- Die Befehle in §3 und §4 sind vollständig; sie brauchen nur eine Anmeldung.
+- Die Formularwerte in §5 sind vollständig; sie brauchen nur das verknüpfte
+  Konto.
+
+Sobald `gh auth login` erfolgreich war, kann der Rest in einem Durchlauf
+ausgeführt werden:
+
+```bash
+gh repo create excalidraw-relay-sync --public --source=. --remote=origin \
+  --description "Real-time collaboration for Excalidraw drawings in a Relay vault, using Relay's public plugin API." \
+  --push
+git tag -a 0.1.0 -m "0.1.0"
+git push origin 0.1.0
+```
+
+Danach den Draft-Release veröffentlichen und die Einreichung in §5 ausführen.

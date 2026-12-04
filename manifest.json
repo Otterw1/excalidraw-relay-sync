@@ -1,0 +1,9 @@
+{
+  "id": "excalidraw-relay-sync",
+  "name": "Excalidraw Relay Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Collaborate on Excalidraw drawings in real time inside a Relay vault, using Relay's public plugin API.",
+  "author": "Excalidraw Relay Sync contributors",
+  "isDesktopOnly": false
+}
