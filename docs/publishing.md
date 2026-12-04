@@ -12,7 +12,7 @@ damit niemand einen Schritt für erledigt hält, der es nicht ist.
 | Quellcode, Tests, Build | fertig; 204 Tests, Typecheck und Build grün |
 | README, LICENSE, Manifest, Versionsdatei | fertig |
 | Release-Workflow | angelegt, auf GitHub **nicht ausgeführt** |
-| lokales Git-Repository | angelegt und mit zwei Commits gefüllt |
+| lokales Git-Repository | angelegt und committet |
 | öffentliches GitHub-Repository | **noch nicht vorhanden** |
 | GitHub-Release 0.1.0 | **noch nicht vorhanden** |
 | Einreichung bei Obsidian | **noch nicht erfolgt** |

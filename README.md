@@ -193,15 +193,18 @@ nicht dieses Plugin.
 
 ## Voraussetzungen
 
-- Obsidian ≥ 1.5.0
+- Obsidian ≥ 1.5.0 für das Plugin selbst. **Effektiv ≥ 1.8.7** für den hier
+  geprüften Stack: Excalidraw 2.29.4 deklariert `minAppVersion` 1.8.7 und
+  Relay 0.8.12 deklariert 1.6.6 in seinen jeweiligen `manifest.json`. Auf
+  älteren App-Versionen lässt sich der aktuelle Stack nicht installieren.
 - [Excalidraw](https://github.com/zsviczian/obsidian-excalidraw-plugin), in einer
   Version, in der `ExcalidrawView` ein `TextFileView` mit View-Typ `excalidraw`
-  ist und `isDirty()` sowie `save()` (bevorzugt) öffentlich sind. Fehlt
-  `isDirty`, schreibt das Plugin nichts und nennt den Grund im
+  ist und `isDirty()` sowie `save()` (bevorzugt) öffentlich sind (geprüft mit
+  2.29.4). Fehlt `isDirty`, schreibt das Plugin nichts und nennt den Grund im
   Diagnosefenster; fehlen `save()` und `saveWithOutcome()`, bleibt eine dirty
   komprimierte Zeichnung unverändert.
 - [Relay](https://github.com/No-Instructions/Relay) ≥ 0.8.12 (erste Version mit
-  Plugin-API) und eine geteilte Ordnerstruktur
+  Plugin-API, geprüft mit 0.8.12) und eine geteilte Ordnerstruktur
 
 Ohne Relay oder ohne Excalidraw arbeitet das Plugin nicht – und stört auch nicht.
 

@@ -10,8 +10,8 @@ Nothing yet.
 
 ## [0.1.0] - 2026-12-04
 
-First public release. The plugin is an external Obsidian plugin; it has not
-been reviewed by Obsidian yet.
+First release. The plugin is an external Obsidian plugin; it has not been
+published in the Obsidian community directory yet.
 
 ### Added
 

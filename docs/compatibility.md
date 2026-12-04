@@ -6,7 +6,7 @@
 |---|---|---|
 | Relay | ≥ 0.8.12 mit `api.v0.registerTextView` | erst 0.8.12 führt die Plugin-API ein ✅ |
 | Excalidraw | Version, in der `ExcalidrawView extends TextFileView`, View-Typ `"excalidraw"` gilt und `isDirty()` sowie `save()` öffentlich sind | sonst greift `registerTextView` nicht; ohne `isDirty` schreibt der Dirty-Guard nichts, ohne `save()`/`saveWithOutcome()` bleibt eine dirty komprimierte Ansicht unverändert ✅ |
-| Obsidian | ≥ 1.5.0 (`minAppVersion`) | `TextFileView`, `registerView` |
+| Obsidian | ≥ 1.5.0 (`minAppVersion`); **effektiv ≥ 1.8.7** für den geprüften Stack | `TextFileView`, `registerView`; Excalidraw 2.29.4 verlangt 1.8.7, Relay 0.8.12 verlangt 1.6.6 ✅ (deren Manifeste) |
 
 Es gibt **keine** Versionsnummer in Relays API, gegen die geprüft werden
 könnte. Die Prüfung ist deshalb strukturell (`RelayCompatibility`):

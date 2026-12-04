@@ -8,7 +8,7 @@ dem ersten Start, Updates und die Deinstallation. Sie gilt für Version
 
 | Komponente | Anforderung | Warum |
 |---|---|---|
-| Obsidian | ≥ 1.5.0 | `manifest.json` setzt `minAppVersion` auf 1.5.0; das Plugin benutzt `Plugin`, `PluginSettingTab`, `TextFileView`-Nachbarn und `vault.process` aus der öffentlichen Obsidian-API. ✅ (`manifest.json`, `src/main.ts`) |
+| Obsidian | ≥ 1.5.0 für das Plugin; **effektiv ≥ 1.8.7** für den geprüften Stack | `manifest.json` setzt `minAppVersion` auf 1.5.0; das Plugin benutzt `Plugin`, `PluginSettingTab`, `TextFileView`-Nachbarn und `vault.process`. Excalidraw 2.29.4 deklariert 1.8.7, Relay 0.8.12 deklariert 1.6.6. ✅ (`manifest.json`, `src/main.ts`; `minAppVersion` der beiden Companion-Manifeste) |
 | Relay | ≥ 0.8.12 | Erst 0.8.12 veröffentlicht `api.v0.registerTextView`; ältere Versionen haben keine Plugin-API. ✅ (`docs/relay-api-analysis.md`) |
 | Excalidraw | Version mit `ExcalidrawView extends TextFileView`, View-Typ `"excalidraw"` und öffentlichem `isDirty()` sowie `save()` | Ohne `TextFileView` greift Relays Registrierung nicht; ohne `isDirty` schreibt das Plugin nichts; ohne `save()`/`saveWithOutcome()` bleibt eine dirty komprimierte Ansicht unverändert. ✅ (`docs/excalidraw-api-analysis.md`, `src/excalidraw/ExcalidrawAdapter.ts`) |
 | Relay-Vault | ein geteilter Ordner und ein Relay-Konto | Relay entscheidet, welche Dateien geteilt werden; das Plugin kann das nicht abfragen. ⛔ (`docs/relay-api-analysis.md` §5) |
@@ -27,8 +27,10 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
 Die Einreichung in das Community-Verzeichnis ist in
-[Veröffentlichung](publishing.md) beschrieben. Solange sie nicht abgeschlossen
-ist, ist die manuelle Installation oder BRAT der Weg.
+[Veröffentlichung](publishing.md) beschrieben. Solange weder Community-Eintrag
+noch öffentliches Release existiert, ist die **manuelle Installation** der
+einzige Weg. BRAT setzt ein öffentliches Repository mit Release voraus und
+funktioniert erst danach.
 
 ## 3. Manuelle Installation
 
@@ -238,7 +240,7 @@ Zwei Einschränkungen:
 |---|---|---|
 | Plugin erscheint nicht in „Installierte Plugins“ | Ordner fehlt, Dateien liegen eine Ebene zu tief, `manifest.json` ist ungültig | Ordnerstruktur prüfen: drei Dateien direkt in `.obsidian/plugins/excalidraw-relay-sync/`; JSON mit einem Editor validieren; Obsidian neu laden |
 | „Failed to load plugin“ | `main.js` fehlt, ist leer oder abgeschnitten | Datei erneut kopieren; Größe prüfen (42.066 Bytes bei 0.1.0); Entwicklerkonsole auf den genauen Fehler prüfen |
-| „requires a newer version of Obsidian“ | `minAppVersion` ist höher als die App-Version | Obsidian aktualisieren; Mindestversion ist 1.5.0 |
+| „requires a newer version of Obsidian“ | `minAppVersion` ist höher als die App-Version | Obsidian aktualisieren; das Plugin verlangt 1.5.0, der geprüfte Relay-/Excalidraw-Stack effektiv 1.8.7 |
 | Einstellungen-Tab fehlt | Plugin ist nicht aktiviert oder Obsidian läuft im eingeschränkten Modus | eingeschränkten Modus ausschalten, Plugin aktivieren |
 | Status `Relay sync: no Relay` | Relay nicht installiert, deaktiviert oder noch nicht geladen | Relay installieren/aktivieren; Obsidian neu laden; Relay einmal öffnen |
 | Status `Relay sync: unsupported Relay` | Relay < 0.8.12 oder API unvollständig | Relay auf ≥ 0.8.12 aktualisieren |
