@@ -277,11 +277,11 @@ src/
 | [`docs/relay-api-requirements.md`](docs/relay-api-requirements.md) | fehlende Fähigkeit + minimaler `v1`-Vorschlag |
 | [`docs/alternatives.md`](docs/alternatives.md) | Abgrenzung zu excalidraw-live-sync, übernommene Ideen |
 
-Technische Aussagen über Relay, Excalidraw und Obsidian sind als
-**verifiziert**, **wahrscheinlich**, **ungeklärt** oder **nicht unterstützt**
-gekennzeichnet und mit Quelldatei bzw. Dokumentationsstelle belegt.
-Verfahrensanweisungen (Installation, Release, Einreichung) nennen ihre Quelle
-als Link; sie behaupten kein Laufzeitverhalten.
+Die verlinkten Dokumente kennzeichnen Aussagen über Relay, Excalidraw und
+Obsidian als **verifiziert**, **wahrscheinlich**, **ungeklärt** oder **nicht
+unterstützt** und belegen sie mit Quelldatei bzw. Dokumentationsstelle. Diese
+README fasst sie zusammen; Verfahrensanweisungen (Installation, Release,
+Einreichung) nennen ihre Quelle als Link und behaupten kein Laufzeitverhalten.
 
 ## Teststatus
 
@@ -295,9 +295,10 @@ als Link; sie behaupten kein Laufzeitverhalten.
 | Zwei Geräte / zwei Nutzer | **nicht ausgeführt** |
 | Lasttest 6/10 Nutzer, 1 000/10 000 Elemente | nur 10 000-Elemente-Parsing als Unit-Test; Mehrbenutzer-Last **nicht ausgeführt** |
 
-Nicht ausgeführte Prüfungen sind nicht bestanden, sondern offen. Sie brauchen
-eine Relay-Instanz und mehrere Geräte, die in der Entwicklungsumgebung nicht zur
-Verfügung standen.
+Nicht ausgeführte Prüfungen sind nicht bestanden, sondern offen. Eine
+Obsidian-Installation mit Relay und Excalidraw ist auf diesem Rechner
+vorhanden, wurde aber nicht neu geladen oder automatisiert gesteuert; ein
+zweites Gerät und ein Relay-Server standen nicht zur Verfügung.
 
 ## Lizenz und Herkunft
 

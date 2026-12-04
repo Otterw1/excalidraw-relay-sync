@@ -36,9 +36,10 @@ Schrittfolgen und nennen ihre Quelle als Link:
 | ❓ | ungeklärt – in dieser Umgebung nicht feststellbar |
 | ⛔ | nicht unterstützt – es gibt keine öffentliche Schnittstelle dafür |
 
-„Nicht ausgeführt“ ist **kein** bestandener Test. Wo eine Prüfung Obsidian,
-Relay, Excalidraw oder ein zweites Gerät braucht und diese nicht verfügbar
-waren, steht das ausdrücklich dabei. Die Testmatrix führt
+„Nicht ausgeführt“ ist **kein** bestandener Test. Wo eine Prüfung eine neu
+geladene und gesteuerte Obsidian-Instanz, ein zweites Gerät oder einen
+Relay-Server braucht und diese nicht verfügbar waren, steht das ausdrücklich
+dabei. Die Testmatrix führt
 [Kompatibilität §5](compatibility.md#5-getestete-umgebungen).
 
 ## Dokumente
@@ -66,7 +67,7 @@ Die Aussagen über Relay beziehen sich auf Relay **0.8.12** und den Stand des
 Excalidraw beziehen sich auf **2.29.4** und den `master`-Branch von
 `zsviczian/obsidian-excalidraw-plugin`. Die Aussagen über Obsidian beziehen
 sich auf die offizielle Entwicklerdokumentation und die Typdefinitionen aus
-`obsidian` 1.8.7.
+`obsidian` 1.16.0 (Paketbereich ab 1.8.7).
 
 Weil alle drei Projekte sich ändern können, ist die Laufzeitprüfung wichtiger
 als die Versionsnummer:

@@ -12,8 +12,8 @@ werden konnte.
 | Node.js / npm | 22.14.0 / 10.9.2 (getestet) | Bauen, `npm ci`, `npm run build` |
 | esbuild | 0.28.2 | Bundeln nach `main.js` |
 | [Bun](https://bun.sh) | 1.4.2 (getestet) | Unit-Tests (`bun test`) |
-| TypeScript | 5.7.3 | `tsc --noEmit`, strict |
-| `obsidian`-Typen | 1.8.7 | öffentliche Obsidian-API |
+| TypeScript | 5.9.3 (Bereich `^5.7.3`) | `tsc --noEmit`, strict |
+| `obsidian`-Typen | 1.16.0 (Bereich `^1.8.7`) | öffentliche Obsidian-API |
 | `lz-string` | 1.5.0 | LZString für `compressed-json` |
 
 Der Build läuft mit Node/npm und esbuild, weil der Obsidian-Scanner `npm ci`
@@ -223,8 +223,8 @@ Der Dirty-Save (`saveDirtyDrawing`) prüft zusätzlich:
 - Datei ist frisch unverändert,
 - Feature und Kompression sind noch im gewünschten Zustand,
 - Live-View-Set und Dirty-View sind unverändert,
-- nach dem Save ist die Datei wirklich `json`; sonst `save-error` oder
-  `save-did-not-decompress`.
+- nach dem Save ist die Datei wirklich `json`; sonst `save-error` (hart),
+  `save-skipped` (transient) oder `save-did-not-decompress` (hart).
 
 ✅ (`src/excalidraw/AutoDecompress.ts`)
 
@@ -280,8 +280,9 @@ Die vollständige Einreichung steht in [Veröffentlichung](publishing.md).
 ## 9. Manuelles Prüfprotokoll
 
 Diese Prüfungen konnten in der Entwicklungsumgebung **nicht** ausgeführt
-werden, weil keine laufende Obsidian-Instanz mit Relay und Excalidraw und kein
-zweites Gerät verfügbar waren. Sie sind offen, nicht bestanden. Wer sie
+werden: Obsidian lief mit Relay und Excalidraw, wurde aber nicht neu geladen
+und nicht gesteuert; ein zweites Gerät und ein Relay-Server waren nicht
+verfügbar. Sie sind offen, nicht bestanden. Wer sie
 ausführt, trägt das Ergebnis in [Kompatibilität §5](compatibility.md#5-getestete-umgebungen)
 und die Beobachtungen hier ein.
 
@@ -348,7 +349,7 @@ Element; Relay und Excalidraw aktiv; Auto-Decompress und Live Sync an.
 2. Entwicklerkonsole öffnen (`Strg`/`Cmd` + `Shift` + `I`).
 3. Nach `[excalidraw-relay-sync]` filtern.
 4. Diagnosefenster öffnen und **Copy** benutzen; die Zeilen sind stabil und
-   contain keine Zeichnungsinhalte.
+   enthalten keine Zeichnungsinhalte.
 5. Bei einem API-Problem: `Relay API methods` und `Relay API missing` prüfen;
    bei einem Registrierungsproblem `Last registration error`.
 

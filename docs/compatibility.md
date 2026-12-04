@@ -71,7 +71,7 @@ normal“ führt:
 | Node/Bun-Unit-Tests der eigenen Module | ja, alle Unit-Tests ✅ |
 | TypeScript-Compiler (strict) | ja ✅ |
 | Bundle-Build (`main.js`) | ja ✅ |
-| Obsidian mit installiertem Relay + Excalidraw | **nein** – in dieser Umgebung nicht verfügbar |
+| Obsidian mit installiertem Relay + Excalidraw | **nein** – installiert, aber nicht neu geladen oder gesteuert |
 | Auto-Decompress in Obsidian an einer echten Datei | **nein** |
 | Zwei Geräte / zwei Nutzer | **nein** |
 | Relay-Server | **nein** |

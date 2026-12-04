@@ -12,7 +12,7 @@ damit niemand einen Schritt für erledigt hält, der es nicht ist.
 | Quellcode, Tests, Build | fertig; 204 Tests, Typecheck und Build grün |
 | README, LICENSE, Manifest, Versionsdatei | fertig |
 | Release-Workflow | angelegt, auf GitHub **nicht ausgeführt** |
-| lokales Git-Repository | angelegt und committet (siehe §3) |
+| lokales Git-Repository | angelegt und mit zwei Commits gefüllt |
 | öffentliches GitHub-Repository | **noch nicht vorhanden** |
 | GitHub-Release 0.1.0 | **noch nicht vorhanden** |
 | Einreichung bei Obsidian | **noch nicht erfolgt** |
@@ -117,14 +117,16 @@ obsidian, obsidian-plugin, excalidraw, relay, collaboration, yjs, typescript
 ```text
 .
 ├── .github/workflows/release.yml
+├── .gitattributes
 ├── .gitignore
 ├── CHANGELOG.md
 ├── LICENSE
 ├── README.md
-├── bun.lock
+├── bun.lock                # Tests mit Bun
 ├── docs/
 ├── main.js                 # gebaut, nicht ignoriert
 ├── manifest.json
+├── package-lock.json       # Build mit npm
 ├── package.json
 ├── src/
 ├── styles.css
