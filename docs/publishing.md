@@ -134,8 +134,8 @@ obsidian, obsidian-plugin, excalidraw, relay, collaboration, yjs, typescript
 ```
 
 `node_modules/` bleibt ignoriert. `main.js` wird bewusst mitversioniert, damit
-das Repository auch ohne Build installierbar ist und BRAT eine Datei im
-Repository findet; Obsidian selbst lädt die Release-Assets. ✅
+das Repository auch ohne Build vollständig ist; BRAT und Obsidian laden die
+Release-Assets, nicht die Datei aus dem Repository. ✅
 
 ## 4. Release 0.1.0 bauen
 
@@ -170,15 +170,15 @@ Obsidian für ältere App-Versionen die passende Plugin-Version findet. ✅
 ### 4.2 Bauen und prüfen
 
 ```bash
-bun install --frozen-lockfile
-bun run typecheck
+npm ci
+npm run typecheck
 bun test
-bun run build
-wc -c main.js   # 43406 bei 0.1.0
+npm run build
+wc -c main.js   # 42066 bei 0.1.0
 ```
 
-Der Build ist minifiziert und enthält 21 Module. `main.js` muss aus dem
-Quellcode dieses Tags gebaut sein; Obsidian prüft das im Review.
+Der Build ist minifiziert und wird aus dem Quellcode dieses Tags erzeugt.
+`main.js` muss dazu passen; Obsidian prüft das im Review.
 
 ### 4.3 Tag und Workflow
 
@@ -193,10 +193,11 @@ git push origin 0.1.0
 Der Workflow `.github/workflows/release.yml` läuft bei jedem Tag:
 
 1. prüft, dass Tag und `manifest.json`-Version gleich sind,
-2. installiert mit Bun 1.4.2 und `--frozen-lockfile`,
-3. baut `main.js`,
-4. erzeugt eine Build-Attestation für die drei Assets,
-5. legt einen **Draft**-Release mit `main.js`, `manifest.json` und
+2. installiert mit Node 22 und `npm ci`,
+3. führt die Bun-Tests aus,
+4. baut `main.js` mit esbuild,
+5. erzeugt eine Build-Attestation für die drei Assets,
+6. legt einen **Draft**-Release mit `main.js`, `manifest.json` und
    `styles.css` an.
 
 Danach auf GitHub **Releases → Draft → Edit** die Notizen prüfen und
@@ -211,7 +212,7 @@ trotzdem blockieren. ✅ (offizielle Anleitung)
 ### 4.4 Manuell ohne Workflow
 
 ```bash
-bun run build
+npm run build
 gh release create 0.1.0 \
   --title "0.1.0" \
   --notes-file CHANGELOG.md \
@@ -223,7 +224,7 @@ Prüfen:
 - Tag ist `0.1.0`, nicht `v0.1.0`.
 - Alle drei Assets sind angehängt und nicht nur verlinkt.
 - `manifest.json` im Release hat `version: "0.1.0"`.
-- `main.js` ist nicht leer (43.406 Bytes bei 0.1.0).
+- `main.js` ist nicht leer (42.066 Bytes bei 0.1.0).
 
 ## 5. Bei Obsidian einreichen
 
@@ -269,7 +270,7 @@ Typische Punkte für dieses Plugin:
 | Manifest-Felder | alle Pflichtfelder, `id` ohne `obsidian`, Beschreibung ≤ 250 |
 | Release | Tag = Version, drei Assets vorhanden |
 | Quellcode | öffentlich, kein obfuscated Code, kein `eval`, keine Secrets |
-| Build | `bun run build` erzeugt das Release-`main.js` |
+| Build | `npm run build` erzeugt das Release-`main.js` |
 | Netzwerk | keine Requests des Plugins; Relay bleibt separat |
 | Mobile | keine Node-/Electron-API, daher `isDesktopOnly: false` |
 | Befehle | IDs ohne Plugin-Präfix |
@@ -298,9 +299,9 @@ für den Release.
 
 ## 7. Checkliste vor dem Push
 
-- [ ] `bun run typecheck` grün
+- [ ] `npm run typecheck` grün
 - [ ] `bun test` grün (204 Tests bei 0.1.0)
-- [ ] `bun run build` grün; `main.js` nicht leer
+- [ ] `npm run build` grün; `main.js` nicht leer
 - [ ] `manifest.json` und `versions.json` haben dieselbe Version
 - [ ] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
 - [ ] `LICENSE` vorhanden
@@ -323,7 +324,7 @@ für den Release.
 | `manifest version` / `release tag` | Tag ≠ Manifest-Version | Tag neu setzen oder Version erhöhen; Tag ohne `v` |
 | `missing main.js` | Asset fehlt | Release neu bauen und Asset anhängen |
 | `description too long` | > 250 Zeichen | Manifest kürzen, Version erhöhen |
-| Build-Fehler | `bun run build` scheitert | lokal reproduzieren, korrigieren, neu release |
+| Build-Fehler | `npm run build` scheitert | lokal reproduzieren, korrigieren, neu release |
 | „unable to verify build“ | Build-Ausgabe passt nicht zum Quellcode | aus dem Tag bauen, `main.js` committen, neu release |
 
 Nach jeder Änderung: Version erhöhen, bauen, committen, taggen, Release

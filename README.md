@@ -19,9 +19,9 @@ Synchronisationsinfrastruktur.
 
 ## Schnellstart
 
-1. **Installieren.** Manuell, über BRAT oder – sobald veröffentlicht – aus dem
-   Community-Verzeichnis; die drei Dateien und alle Wege stehen in
-   [Installation](docs/installation.md).
+1. **Installieren.** Manuell (drei Dateien) oder – sobald ein öffentliches
+   Release existiert – über BRAT bzw. das Community-Verzeichnis; alle Wege
+   stehen in [Installation](docs/installation.md).
 2. **Aktivieren.** *Einstellungen → Community-Plugins → Excalidraw Relay Sync*.
 3. **Prüfen.** Befehl **Show Relay sync diagnostics** ausführen. Erwartet:
    `Relay API: available`, `View registration: active`, `Live sync: on`.
@@ -214,7 +214,7 @@ Ohne Relay oder ohne Excalidraw arbeitet das Plugin nicht – und stört auch ni
 └── styles.css
 ```
 
-`main.js` ist 43.406 Bytes groß (Version 0.1.0, 21 Module, minifiziert).
+`main.js` ist 42.066 Bytes groß (Version 0.1.0, minifiziert).
 Danach in Obsidian unter *Einstellungen → Community-Plugins* aktivieren.
 Alle Installationswege, Updates, Deinstallation und Fehlerbilder stehen in
 [`docs/installation.md`](docs/installation.md).
@@ -222,11 +222,11 @@ Alle Installationswege, Updates, Deinstallation und Fehlerbilder stehen in
 ## Entwicklung
 
 ```bash
-bun install
-bun run typecheck   # tsc --noEmit (strict)
-bun test            # Unit-Tests
-bun run build       # typecheck + Bundle nach main.js
-bun run dev         # Bundle mit Sourcemap im Watch-Modus
+npm ci              # Abhängigkeiten aus package-lock.json
+npm run typecheck   # tsc --noEmit (strict)
+bun test            # Unit-Tests (Bun)
+npm run build       # typecheck + minifiziertes main.js (esbuild)
+npm run dev         # Bundle mit Sourcemap im Watch-Modus
 ```
 
 ## Aufbau
@@ -277,9 +277,11 @@ src/
 | [`docs/relay-api-requirements.md`](docs/relay-api-requirements.md) | fehlende Fähigkeit + minimaler `v1`-Vorschlag |
 | [`docs/alternatives.md`](docs/alternatives.md) | Abgrenzung zu excalidraw-live-sync, übernommene Ideen |
 
-Jede technische Aussage in den Dokumenten ist als **verifiziert**, **wahrscheinlich**,
-**ungeklärt** oder **nicht unterstützt** gekennzeichnet und mit Quelldatei bzw.
-Dokumentationsstelle belegt.
+Technische Aussagen über Relay, Excalidraw und Obsidian sind als
+**verifiziert**, **wahrscheinlich**, **ungeklärt** oder **nicht unterstützt**
+gekennzeichnet und mit Quelldatei bzw. Dokumentationsstelle belegt.
+Verfahrensanweisungen (Installation, Release, Einreichung) nennen ihre Quelle
+als Link; sie behaupten kein Laufzeitverhalten.
 
 ## Teststatus
 
@@ -287,7 +289,7 @@ Dokumentationsstelle belegt.
 |---|---|
 | `tsc --noEmit` (strict, keine `any`) | bestanden (Exit 0) |
 | Unit-Tests (Format, Dekompression, Auto-Decompress inkl. Dirty-Save, Kompressions-Override, API-Prüfung, Lifecycle, Registrierung, Adapter, Settings, Status-/Warnlogik, Diagnose, Zeichnungsbericht, Hinweistexte) | 204 Tests, 0 Fehler, 565 `expect()`-Aufrufe, 14 Dateien |
-| Bundle-Build | bestanden (Exit 0, 43.406 Bytes, 21 Module) |
+| Bundle-Build | bestanden (Exit 0, 42.066 Bytes) |
 | Obsidian mit Relay + Excalidraw, ein Gerät | **nicht ausgeführt** |
 | Auto-Decompress gegen eine echte Excalidraw-Datei in Obsidian | **nicht ausgeführt** |
 | Zwei Geräte / zwei Nutzer | **nicht ausgeführt** |

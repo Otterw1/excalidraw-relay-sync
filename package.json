@@ -7,13 +7,14 @@
   "license": "MIT",
   "author": "Excalidraw Relay Sync contributors",
   "scripts": {
-    "dev": "bun build src/main.ts --outfile main.js --target node --format cjs --external obsidian --sourcemap --watch",
-    "build": "bun run typecheck && bun build src/main.ts --outfile main.js --target node --format cjs --external obsidian --minify",
+    "dev": "esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2022 --sourcemap --outfile=main.js --watch",
+    "build": "tsc --noEmit && esbuild src/main.ts --bundle --external:obsidian --format=cjs --target=es2022 --minify --outfile=main.js",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
   "devDependencies": {
     "@types/bun": "^1.2.0",
+    "esbuild": "^0.28.2",
     "obsidian": "^1.8.7",
     "typescript": "^5.7.3"
   },

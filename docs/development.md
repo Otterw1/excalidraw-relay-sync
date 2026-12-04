@@ -9,14 +9,21 @@ werden konnte.
 
 | Werkzeug | Version | Verwendung |
 |---|---|---|
-| [Bun](https://bun.sh) | 1.4.2 (getestet) | Installieren, Testen, Bundeln |
+| Node.js / npm | 22.14.0 / 10.9.2 (getestet) | Bauen, `npm ci`, `npm run build` |
+| esbuild | 0.28.2 | Bundeln nach `main.js` |
+| [Bun](https://bun.sh) | 1.4.2 (getestet) | Unit-Tests (`bun test`) |
 | TypeScript | 5.7.3 | `tsc --noEmit`, strict |
 | `obsidian`-Typen | 1.8.7 | öffentliche Obsidian-API |
 | `lz-string` | 1.5.0 | LZString für `compressed-json` |
 
-Node.js wird zum Bauen nicht benötigt. Das Bundle ist CommonJS
+Der Build läuft mit Node/npm und esbuild, weil der Obsidian-Scanner `npm ci`
+und das erste gefundene Build-Skript ausführt; Bun allein wäre dort nicht
+vorhanden. ✅ ([obsidian-workflows](https://github.com/obsidianmd/obsidian-workflows),
+[Scanner-FAQ](https://docs.obsidian.md/community-directory/faq))
+Die Tests laufen weiterhin mit Bun. Das Bundle ist CommonJS
 (`--format cjs`), weil Obsidian `main.js` so lädt; `obsidian` bleibt external
-und wird von der App bereitgestellt. ✅ (`package.json`, `bun run build`)
+und wird von der App bereitgestellt. ✅ (`package.json`, `package-lock.json`,
+`.github/workflows/release.yml`)
 
 `tsconfig.json` ist strict und verbietet unter anderem implizites `any`,
 ungenutzte Locals/Parameter und Fallthrough in `switch`. Es gibt keine
@@ -25,20 +32,20 @@ ungenutzte Locals/Parameter und Fallthrough in `switch`. Es gibt keine
 ## 2. Einrichten und prüfen
 
 ```bash
-bun install
-bun run typecheck   # tsc --noEmit (strict)
-bun test            # alle Unit-Tests
-bun run build       # typecheck + minifiziertes main.js
-bun run dev         # Bundle mit Sourcemap im Watch-Modus
+npm ci              # Abhängigkeiten aus package-lock.json
+npm run typecheck   # tsc --noEmit (strict)
+bun test            # alle Unit-Tests (Bun)
+npm run build       # typecheck + minifiziertes main.js (esbuild)
+npm run dev         # Bundle mit Sourcemap im Watch-Modus
 ```
 
 Stand 0.1.0:
 
 | Prüfung | Ergebnis |
 |---|---|
-| `bun run typecheck` | Exit 0 |
+| `npm run typecheck` | Exit 0 |
 | `bun test` | 204 Tests, 0 Fehler, 565 `expect()`-Aufrufe, 14 Dateien |
-| `bun run build` | Exit 0, 21 Module, `main.js` 43.406 Bytes |
+| `npm run build` | Exit 0, `main.js` 42.066 Bytes |
 | Obsidian-Laufzeit | **nicht ausgeführt** |
 
 `bun test` benötigt kein Obsidian; alle Entscheidungen mit Datenverlustrisiko
@@ -154,16 +161,18 @@ Echo-Unterdrückung von Relay.
    wenn geprüft wird, ob ein erzwungener Save tatsächlich geschrieben hat. ✅
 6. **API nie cachen.** Relay entwertet alte API-Objekte; jeder Zugriff löst
    frisch auf. ✅
-7. **Kein Netzwerk, kein Timer, kein Watcher.** Refreshs hängen an
-   Workspace-/Vault-Ereignissen; es gibt keinen Polling-Loop. ✅
+7. **Kein Netzwerk, kein Polling-Timer, kein Watcher.** Refreshs hängen an
+   Workspace-/Vault-Ereignissen. Der einzige Timer ist der 120-ms-Debounce in
+   `scheduleRefresh`; er fragt nichts ab. ✅ (`src/main.ts:223-226`)
 8. **Settings sind total.** `coerceSettings` akzeptiert jedes `unknown` und
    liefert immer ein vollständiges Objekt. ✅
 9. **Kein `any`, keine Stilllegung von Prüfungen.** Der Compiler läuft strict;
    Grenzen werden über `unknown` + Prüfungen oder eine dokumentierte
    Cast-Grenze gelöst (`asRelayApi`). ✅
 10. **Dokumentation mit Quellen.** Verhaltensänderungen ziehen README und die
-    betroffene Dokumentseite nach; jede technische Aussage bekommt eine
-    Kennzeichnung. ✅ (siehe [Dokumentationsindex](README.md))
+    betroffene Dokumentseite nach; jede Aussage über fremdes Verhalten bekommt
+    eine Kennzeichnung, Verfahrensanweisungen nennen ihre Quelle. ✅ (siehe
+    [Dokumentationsindex](README.md))
 
 ## 6. Datenfluss im Detail
 
@@ -245,23 +254,24 @@ jedem Refresh wird erneut gelesen und ggf. erneut ausgeschaltet
 
 ```bash
 # Version in manifest.json und versions.json erhöhen
-bun run build
-git add main.js manifest.json versions.json
+npm run build
+git add main.js manifest.json versions.json package-lock.json
 git commit -m "Release 0.1.1"
 git tag -a 0.1.1 -m "0.1.1"
 git push origin main --tags
 ```
 
 Der Tag **ohne** `v` muss exakt der `version` in `manifest.json` entsprechen.
-Der Workflow `.github/workflows/release.yml` baut mit Bun, prüft die
-Tag-Gleichheit, erzeugt eine Build-Attestation und legt einen **Draft**-Release
-mit `main.js`, `manifest.json` und `styles.css` an. Der Draft wird manuell
-geprüft und veröffentlicht. ✅ (Workflow; auf GitHub **nicht ausgeführt**)
+Der Workflow `.github/workflows/release.yml` installiert mit `npm ci`, führt
+`bun test` aus, baut mit `npm run build`, prüft die Tag-Gleichheit, erzeugt eine
+Build-Attestation und legt einen **Draft**-Release mit `main.js`,
+`manifest.json` und `styles.css` an. Der Draft wird manuell geprüft und
+veröffentlicht. ✅ (Workflow; auf GitHub **nicht ausgeführt**)
 
 Manuell ohne Workflow:
 
 ```bash
-bun run build
+npm run build
 gh release create 0.1.0 --title 0.1.0 main.js manifest.json styles.css
 ```
 
@@ -352,7 +362,7 @@ Der Logger schreibt nur in die Konsole und ist ohne Debug-Flag still. ✅
 - Keine internen APIs „nur zum Ausprobieren“.
 - Tests für jede Entscheidung, die eine Datei schreiben oder eine Meldung
   unterdrücken könnte.
-- `bun run typecheck`, `bun test`, `bun run build` vor dem Commit.
+- `npm run typecheck`, `bun test`, `npm run build` vor dem Commit.
 - Dokumentation mitziehen; neue technische Aussagen kennzeichnen und belegen.
 - Keine Secrets, keine Zugangsdaten, keine `.env`-Dateien committen.
 

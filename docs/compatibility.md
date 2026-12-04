@@ -38,9 +38,10 @@ normal“ führt:
 - Kein API-Zugriff wirft nach außen; `RelayConnector` fängt und liefert `null`.
 - `registerTextView`-Fehler werden als Zustand gemeldet, nicht geworfen
   (`RegistrationState.error`).
-- Es gibt keinen Timer und keinen Dateisystem-Watcher; Auto-Decompress arbeitet
-  nur auf Workspace- und Modify-Ereignisse hin, auch für offene Zeichnungen
-  ohne Fokus.
+- Es gibt keinen Polling-Timer und keinen Dateisystem-Watcher; Auto-Decompress
+  arbeitet nur auf Workspace- und Modify-Ereignisse hin, auch für offene
+  Zeichnungen ohne Fokus. Der 120-ms-Debounce in `scheduleRefresh` fragt
+  nichts ab. ✅ (`src/main.ts`)
 - Es gibt zwei Dateischreiboperationen: die Dekompression (einmal pro Lauf,
   begrenzte Retries), deren `vault.process`-Callback nur bei sauberer Ansicht
   und unverändertem Dateitext schreibt, und den von Excalidraw selbst

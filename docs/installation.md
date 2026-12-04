@@ -24,7 +24,7 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Community-Verzeichnis | alle Anwender | ja, über Obsidian | **noch nicht verfügbar** – das Plugin ist nicht eingereicht |
 | BRAT | Beta-Tester, sobald ein öffentliches Repository existiert | ja, über BRAT | setzt GitHub-Repository und Release voraus |
 | Manuell | Offline-Installation, eigene Builds, Mobile | nein | funktioniert mit den drei Dateien |
-| Aus dem Quellcode | Entwicklung | nein | braucht Bun und einen Build |
+| Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
 Die Einreichung in das Community-Verzeichnis ist in
 [Veröffentlichung](publishing.md) beschrieben. Solange sie nicht abgeschlossen
@@ -39,7 +39,7 @@ und optional `styles.css`. Für dieses Plugin:
 
 ```text
 <vault>/.obsidian/plugins/excalidraw-relay-sync/
-├── main.js         43.406 Bytes (Version 0.1.0, minifiziert)
+├── main.js         42.066 Bytes (Version 0.1.0, minifiziert)
 ├── manifest.json
 └── styles.css
 ```
@@ -182,7 +182,7 @@ Excalidraw 2.29.4)
 
 Dann:
 
-1. `main.js` gegen die aktuelle Datei austauschen (43.406 Bytes bei 0.1.0).
+1. `main.js` gegen die aktuelle Datei austauschen (42.066 Bytes bei 0.1.0).
 2. Obsidian neu laden.
 3. **Auto-decompress drawings** einmal aus- und wieder einschalten, damit der
    Sitzungszustand geleert wird. ✅ (`src/main.ts`, `updateSettings`)
@@ -194,7 +194,7 @@ Dann:
 | Community-Verzeichnis | **Einstellungen → Community-Plugins → Aktualisieren**; Obsidian lädt die Release-Assets zur neuen Version |
 | BRAT | BRATs Update-Befehl ausführen; BRAT lädt das neueste Release |
 | Manuell | `main.js` (und bei Bedarf `manifest.json`, `styles.css`) ersetzen, Obsidian neu laden |
-| Eigener Build | `bun run build`, danach die drei Dateien kopieren |
+| Eigener Build | `npm ci && npm run build`, danach die drei Dateien kopieren |
 
 `data.json` mit den Einstellungen bleibt beim Update erhalten; sie liegt im
 Plugin-Ordner. Die Einstellungen werden beim Laden tolerant geprüft: fehlende
@@ -237,7 +237,7 @@ Zwei Einschränkungen:
 | Symptom | Ursache | Lösung |
 |---|---|---|
 | Plugin erscheint nicht in „Installierte Plugins“ | Ordner fehlt, Dateien liegen eine Ebene zu tief, `manifest.json` ist ungültig | Ordnerstruktur prüfen: drei Dateien direkt in `.obsidian/plugins/excalidraw-relay-sync/`; JSON mit einem Editor validieren; Obsidian neu laden |
-| „Failed to load plugin“ | `main.js` fehlt, ist leer oder abgeschnitten | Datei erneut kopieren; Größe prüfen (43.406 Bytes bei 0.1.0); Entwicklerkonsole auf den genauen Fehler prüfen |
+| „Failed to load plugin“ | `main.js` fehlt, ist leer oder abgeschnitten | Datei erneut kopieren; Größe prüfen (42.066 Bytes bei 0.1.0); Entwicklerkonsole auf den genauen Fehler prüfen |
 | „requires a newer version of Obsidian“ | `minAppVersion` ist höher als die App-Version | Obsidian aktualisieren; Mindestversion ist 1.5.0 |
 | Einstellungen-Tab fehlt | Plugin ist nicht aktiviert oder Obsidian läuft im eingeschränkten Modus | eingeschränkten Modus ausschalten, Plugin aktivieren |
 | Status `Relay sync: no Relay` | Relay nicht installiert, deaktiviert oder noch nicht geladen | Relay installieren/aktivieren; Obsidian neu laden; Relay einmal öffnen |
@@ -260,5 +260,6 @@ Zwei Einschränkungen:
 | `ExcalidrawView.save(true, true)` aufrufen | nur bei genau einer **dirty** komprimierten Ansicht; Excalidraw schreibt selbst | `src/excalidraw/ExcalidrawAdapter.ts`, `AutoDecompress.ts` |
 | `ExcalidrawPlugin.settings.compress` im Speicher setzen | solange Auto-Decompress und Live Sync aktiv sind | `src/excalidraw/CompressionPolicy.ts` |
 
-Kein Netzwerk, kein Timer, kein Dateisystem-Watcher, kein Monkey-Patch.
-✅ (`src/main.ts`, `src/relay/RelayTextViewRegistration.ts`)
+Kein Netzwerk, kein Polling-Timer, kein Dateisystem-Watcher, kein
+Monkey-Patch. Der einzige Timer ist der 120-ms-Debounce in `scheduleRefresh`,
+der keine Abfrage ausführt. ✅ (`src/main.ts`, `src/relay/RelayTextViewRegistration.ts`)

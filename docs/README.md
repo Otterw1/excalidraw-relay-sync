@@ -25,7 +25,9 @@ Einstellungen haben; die Dokumentation ist deutsch.
 
 ## Kennzeichnung
 
-Jede technische Aussage trägt eines dieser Zeichen:
+Technische Aussagen über Relay, Excalidraw und Obsidian tragen eines dieser
+Zeichen; Verfahrensanweisungen (Installation, Release, Einreichung) sind
+Schrittfolgen und nennen ihre Quelle als Link:
 
 | Zeichen | Bedeutung |
 |---|---|
