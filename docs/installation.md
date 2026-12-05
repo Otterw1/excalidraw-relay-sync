@@ -19,19 +19,20 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 
 ## 2. Welche Installationsart?
 
-| Art | Geeignet für | Automatische Updates | Stand 0.1.0 |
+| Art | Geeignet für | Automatische Updates | Hinweis |
 |---|---|---|---|
-| Community-Verzeichnis | alle Anwender | ja, über Obsidian | **noch nicht verfügbar** – das Plugin ist nicht eingereicht |
+| Community-Verzeichnis | alle Anwender | ja, über Obsidian | erst nach der Einreichung |
 | BRAT | Beta-Tester | ja, über BRAT | Release 0.1.0 und Assets vorhanden; Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
-| Manuell | Offline-Installation, eigene Builds, Mobile | nein | funktioniert mit den drei Dateien |
+| Manuell | Offline-Installation, eigene Builds, Mobile | nein | drei Dateien, kein Netzzugriff |
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
-Die Einreichung in das Community-Verzeichnis ist in
-[Veröffentlichung](publishing.md) beschrieben und noch offen. Das öffentliche
-Repository mit Release 0.1.0 existiert dagegen, sodass **BRAT** die von ihm
-verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier niemand in
-Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg ohne
-Netzzugriff.
+Welcher Weg derzeit verfügbar ist, führt
+[Veröffentlichung §1](publishing.md#1-aktueller-stand-5-dezember-2026). Die
+Einreichung in das Community-Verzeichnis ist beschrieben und noch offen. Das
+öffentliche Repository mit Release 0.1.0 existiert dagegen, sodass **BRAT**
+die von ihm verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier
+niemand in Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg
+ohne Netzzugriff.
 
 ## 3. Manuelle Installation
 
@@ -224,7 +225,7 @@ keine eigene Persistenz. ✅
 Zwei Einschränkungen:
 
 - Ist Relay beim Deaktivieren entladen oder nicht installiert, kann
-  `unregisterTextView` nicht aufgerufen werden. Relay prunt zwar Einträge,
+  `unregisterTextView` nicht aufgerufen werden. Relay entfernt zwar Einträge,
   deren View-Typ nicht mehr auflöst; `excalidraw` löst aber weiterhin auf.
   Der Eintrag kann in Relays Einstellungen bleiben und nach einem
   Relay-Neustart Zeichnungen weiter teilen, obwohl dieses Plugin aus ist.

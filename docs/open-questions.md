@@ -13,7 +13,7 @@ Nummeriert, mit der Stelle, an der die Antwort zu finden wäre.
    *Zu prüfen in:* `src/LiveViews.ts`.
 
 2. **Bleibt eine Registrierung erhalten, wenn Relays `data.json` neu geschrieben
-   wird?** `TextViewRegistry.load()` prunt Zeilen, deren View-Typ nicht auflöst.
+   wird?** `TextViewRegistry.load()` entfernt Zeilen, deren View-Typ nicht auflöst.
    Das Verhalten bei einem vollständigen Reset der Einstellungen ist unklar. ❓
 
 3. **Wie erkennt Relay, dass eine Datei in einem geteilten Ordner liegt, und
@@ -105,7 +105,7 @@ Nummeriert, mit der Stelle, an der die Antwort zu finden wäre.
 
 13. **Bleibt eine Registrierung zurück, wenn dieses Plugin deaktiviert wird,
     während Relay entladen ist?** `onunload` kann `unregisterTextView` dann
-    nicht aufrufen. Relay prunt nur Zeilen, deren View-Typ nicht mehr auflöst –
+    nicht aufrufen. Relay entfernt nur Zeilen, deren View-Typ nicht mehr auflöst –
     `excalidraw` löst weiterhin auf. Die Zeile bleibt also in Relays
     Einstellungen und würde nach einem Relay-Neustart Zeichnungen weiterhin
     teilen, obwohl dieses Plugin aus ist. Ein Cleanup ist nur über einen

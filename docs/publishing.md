@@ -11,15 +11,15 @@ damit niemand einen Schritt für erledigt hält, der es nicht ist.
 |---|---|
 | Quellcode, Tests, Build | fertig; 204 Tests, Typecheck und Build grün |
 | README, LICENSE, Manifest, Versionsdatei | fertig |
-| Release-Workflow | auf GitHub ausgeführt, Release aus dem Tag gebaut |
+| Release-Workflow | am 5. Dezember 2026 ausgeführt (Lauf [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091)); die Fassung auf `main` ist noch nicht gelaufen 🟡 |
 | lokales Git-Repository | angelegt und committet |
 | öffentliches GitHub-Repository | ✅ [Otterw1/excalidraw-relay-sync](https://github.com/Otterw1/excalidraw-relay-sync), Standardbranch `main` |
 | GitHub-Release 0.1.0 | ✅ [Release 0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0) mit `main.js`, `manifest.json`, `styles.css` |
 | Einreichung bei Obsidian | **noch nicht erfolgt** |
 | Review durch Obsidian | **noch nicht erfolgt** |
 
-Diese Tabelle ist die einzige Stelle, die den Veröffentlichungsstand führt;
-andere Seiten verweisen hierher. Repository und Release entstanden am
+Diese Tabelle ist der maßgebliche Stand; README und Installationsseite fassen
+ihn zusammen und verweisen hierher. Repository und Release entstanden am
 5. Dezember 2026 über den
 GitHub-Gerätefluss der GitHub CLI mit dem Konto `Otterw1`; der Beleg ist der
 [Commit-Verlauf](https://github.com/Otterw1/excalidraw-relay-sync/commits/main).
