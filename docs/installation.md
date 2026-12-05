@@ -22,14 +22,16 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Art | Geeignet für | Automatische Updates | Stand 0.1.0 |
 |---|---|---|---|
 | Community-Verzeichnis | alle Anwender | ja, über Obsidian | **noch nicht verfügbar** – das Plugin ist nicht eingereicht |
-| BRAT | Beta-Tester | ja, über BRAT | verfügbar: `Otterw1/excalidraw-relay-sync`, Release 0.1.0 |
+| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.0 und Assets vorhanden; Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
 | Manuell | Offline-Installation, eigene Builds, Mobile | nein | funktioniert mit den drei Dateien |
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
 Die Einreichung in das Community-Verzeichnis ist in
 [Veröffentlichung](publishing.md) beschrieben und noch offen. Das öffentliche
-Repository mit Release 0.1.0 existiert dagegen, sodass **BRAT** bereits
-funktioniert; die **manuelle Installation** bleibt der Weg ohne Netzzugriff.
+Repository mit Release 0.1.0 existiert dagegen, sodass **BRAT** die von ihm
+verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier niemand in
+Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg ohne
+Netzzugriff.
 
 ## 3. Manuelle Installation
 
@@ -107,9 +109,10 @@ Ablauf:
 4. Plugin in **Einstellungen → Community-Plugins** aktivieren.
 5. Updates über BRATs Befehl zum Prüfen auf Aktualisierungen.
 
-Das Repository und das Release 0.1.0 sind öffentlich; BRAT ist damit der
-schnellste Installationsweg. Die Einrichtung für spätere Versionen steht in
-[Veröffentlichung](publishing.md).
+Das Repository und das Release 0.1.0 sind öffentlich, die drei Assets liegen
+am Release. Dass BRAT daraus installiert, ist hier **nicht geprüft** 🟡;
+belegt ist nur, dass die von BRAT verlangten Voraussetzungen erfüllt sind. Die
+Einrichtung für spätere Versionen steht in [Veröffentlichung](publishing.md).
 
 ## 5. Prüfung nach dem ersten Start
 

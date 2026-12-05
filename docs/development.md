@@ -267,9 +267,11 @@ Der Workflow `.github/workflows/release.yml` installiert mit `npm ci`, führt
 `bun test` aus, baut mit `npm run build`, prüft die Tag-Gleichheit, erzeugt eine
 Build-Attestation und legt einen **Draft**-Release mit `main.js`,
 `manifest.json` und `styles.css` an. Der Draft wird manuell geprüft und
-veröffentlicht. ✅ (Workflow; Lauf
+veröffentlicht. ✅ für den Lauf
 [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091)
-am 5. Dezember 2026, grün)
+am 5. Dezember 2026 (Fassung mit `checkout@v4`/`setup-node@v4` und
+`--generate-notes`). Die aktuelle Fassung auf `main` (`@v5`, Notizen aus dem
+`CHANGELOG.md`-Abschnitt) ist noch nicht gelaufen 🟡.
 
 Manuell ohne Workflow:
 

@@ -22,8 +22,9 @@ Synchronisationsinfrastruktur.
 ## Schnellstart
 
 1. **Installieren.** Manuell (drei Dateien), über BRAT mit dem Repository
-   `Otterw1/excalidraw-relay-sync` oder – nach der Einreichung – über das
-   Community-Verzeichnis; alle Wege stehen in [Installation](docs/installation.md).
+   `Otterw1/excalidraw-relay-sync` (Ablauf nach BRAT-Dokumentation, in Obsidian
+   nicht geprüft) oder – nach der Einreichung – über das Community-Verzeichnis;
+   alle Wege stehen in [Installation](docs/installation.md).
 2. **Aktivieren.** *Einstellungen → Community-Plugins → Excalidraw Relay Sync*.
 3. **Prüfen.** Befehl **Show Relay sync diagnostics** ausführen. Erwartet:
    `Relay API: available`, `View registration: active`, `Live sync: on`.

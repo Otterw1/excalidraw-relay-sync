@@ -18,7 +18,9 @@ damit niemand einen Schritt für erledigt hält, der es nicht ist.
 | Einreichung bei Obsidian | **noch nicht erfolgt** |
 | Review durch Obsidian | **noch nicht erfolgt** |
 
-Repository und Release entstanden am 5. Dezember 2026 über den
+Diese Tabelle ist die einzige Stelle, die den Veröffentlichungsstand führt;
+andere Seiten verweisen hierher. Repository und Release entstanden am
+5. Dezember 2026 über den
 GitHub-Gerätefluss der GitHub CLI mit dem Konto `Otterw1`; der Beleg ist der
 [Commit-Verlauf](https://github.com/Otterw1/excalidraw-relay-sync/commits/main).
 Offen ist nur die Einreichung im Community-Verzeichnis: Sie verlangt ein
@@ -49,7 +51,7 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `isDesktopOnly` korrekt | `false`; keine Node-/Electron-API | ✅ |
 | Befehls-IDs ohne Plugin-ID | `check-current-drawing`, `show-relay-diagnostics` | ✅ |
 | kein Beispielcode aus dem Template | keiner | ✅ |
-| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ (Lauf [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091)) |
+| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ im Lauf [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091) (Fassung mit `@v4` und `--generate-notes`); die Fassung auf `main` (`@v5`, Notizen aus `CHANGELOG.md`) ist noch nicht gelaufen 🟡 |
 
 Die Version im Manifest ist die Version, die Obsidian für die Installation
 verwendet. Sie muss zum Tag und zu `versions.json` passen.
@@ -218,9 +220,11 @@ trotzdem blockieren. ✅ (offizielle Anleitung)
 
 ```bash
 npm run build
+# nur den Abschnitt dieser Version aus CHANGELOG.md nach release-notes.md
+# kopieren – nicht die ganze Datei, sonst stehen alle Versionen im Release
 gh release create 0.1.0 \
   --title "0.1.0" \
-  --notes-file CHANGELOG.md \
+  --notes-file release-notes.md \
   main.js manifest.json styles.css
 ```
 
@@ -296,31 +300,34 @@ Updates laufen über GitHub-Releases. ✅
 
 BRAT kann das Plugin direkt aus dem Repository installieren, sobald ein
 Release existiert. Es liest die Repository-Adresse, lädt das Release und legt
-den Plugin-Ordner an. ✅ ([BRAT](https://github.com/TfTHacker/obsidian42-brat))
+den Plugin-Ordner an. ✅ ([BRAT](https://github.com/TfTHacker/obsidian42-brat));
+der Ablauf selbst wurde hier nicht in Obsidian ausgeführt 🟡.
 
 Das ist der schnellste Weg für Beta-Tester, bevor die Directory-Einreichung
 durch ist. Die Release-Assets müssen auch hier stimmen; BRAT ist kein Ersatz
 für den Release.
 
-## 7. Checkliste
+## 7. Checkliste für jede Version
 
-Für 0.1.0 am 5. Dezember 2026 abgehakt; nur die Einreichung im
-Community-Verzeichnis steht noch aus.
+Für 0.1.0 sind alle technischen Punkte erfüllt; den Stand führt §1.
 
-- [x] `npm run typecheck` grün
-- [x] `bun test` grün (204 Tests bei 0.1.0)
-- [x] `npm run build` grün; `main.js` nicht leer
-- [x] `manifest.json` und `versions.json` haben dieselbe Version
-- [x] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
-- [x] `LICENSE` vorhanden
-- [x] keine Tokens, `.env`-Dateien, `node_modules` oder Screenshots mit
+- [ ] `npm run typecheck` grün
+- [ ] `bun test` grün (204 Tests bei 0.1.0)
+- [ ] `npm run build` grün; `main.js` nicht leer
+- [ ] `manifest.json` und `versions.json` haben dieselbe Version
+- [ ] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
+- [ ] `LICENSE` vorhanden
+- [ ] keine Tokens, `.env`-Dateien, `node_modules` oder Screenshots mit
       persönlichen Daten im Commit
-- [x] `git status` sauber
-- [x] Repository ist **public**
-- [x] Release-Tag exakt gleich der Manifest-Version
-- [x] Release-Assets `main.js`, `manifest.json`, `styles.css`
-- [x] Draft-Release veröffentlicht, nicht nur angelegt
-- [x] Manifest am HEAD des Standard-Branches gepusht
+- [ ] `git status` sauber
+- [ ] Repository ist **public**
+- [ ] Release-Tag exakt gleich der Manifest-Version
+- [ ] Release-Assets `main.js`, `manifest.json`, `styles.css`
+- [ ] Manifest am HEAD des Standard-Branches gepusht
+- [ ] Draft-Release veröffentlicht, nicht nur angelegt
+
+Nur bei der ersten Einreichung:
+
 - [ ] GitHub-Konto im Obsidian-Profil verknüpft
 - [ ] Einreichung abgeschickt und Review-Status geprüft
 
