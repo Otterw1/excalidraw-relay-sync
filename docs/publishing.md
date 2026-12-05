@@ -5,26 +5,27 @@ GitHub-Repository und ein Eintrag im offiziellen Obsidian-Community-Verzeichnis
 wird. Sie ist für Maintainer geschrieben und enthält den aktuellen Stand,
 damit niemand einen Schritt für erledigt hält, der es nicht ist.
 
-## 1. Aktueller Stand (4. Dezember 2026)
+## 1. Aktueller Stand (5. Dezember 2026)
 
 | Schritt | Stand |
 |---|---|
 | Quellcode, Tests, Build | fertig; 204 Tests, Typecheck und Build grün |
 | README, LICENSE, Manifest, Versionsdatei | fertig |
-| Release-Workflow | angelegt, auf GitHub **nicht ausgeführt** |
+| Release-Workflow | auf GitHub ausgeführt, Release aus dem Tag gebaut |
 | lokales Git-Repository | angelegt und committet |
-| öffentliches GitHub-Repository | **noch nicht vorhanden** |
-| GitHub-Release 0.1.0 | **noch nicht vorhanden** |
+| öffentliches GitHub-Repository | ✅ [Otterw1/excalidraw-relay-sync](https://github.com/Otterw1/excalidraw-relay-sync), Standardbranch `main` |
+| GitHub-Release 0.1.0 | ✅ [Release 0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0) mit `main.js`, `manifest.json`, `styles.css` |
 | Einreichung bei Obsidian | **noch nicht erfolgt** |
 | Review durch Obsidian | **noch nicht erfolgt** |
 
-Der Grund für die letzten vier Zeilen ist derselbe: Auf diesem Rechner sind
-**keine GitHub-Zugangsdaten** vorhanden (kein `gh`, kein Token, kein
-gespeicherter Git-Credential, kein SSH-Schlüssel). Ein öffentliches Repository
-lässt sich nur mit dem GitHub-Konto des Maintainers anlegen; die Einreichung
-bei Obsidian verlangt zusätzlich ein verknüpftes Obsidian-Konto. Beides kann
-der Agent nicht im Namen des Nutzers tun. Die Befehle und Formularwerte unten
-sind vollständig vorbereitet.
+Repository und Release entstanden am 5. Dezember 2026 über den
+GitHub-Gerätefluss der GitHub CLI mit dem Konto `Otterw1`; der Beleg ist der
+[Commit-Verlauf](https://github.com/Otterw1/excalidraw-relay-sync/commits/main).
+Offen ist nur die Einreichung im Community-Verzeichnis: Sie verlangt ein
+angemeldetes Obsidian-Konto mit verknüpftem GitHub-Konto, und ein solches Konto
+lässt sich nicht für den Nutzer anlegen. Die Formularwerte in §5 sind
+vollständig vorbereitet; §3 und §4 dokumentieren den ausgeführten Weg und
+bleiben für spätere Versionen gültig.
 
 ## 2. Was Obsidian für die Einreichung verlangt
 
@@ -67,8 +68,9 @@ gh repo create excalidraw-relay-sync \
   --push
 ```
 
-`gh` ist auf diesem Rechner nicht installiert; die Variante setzt eine
-Installation und eine interaktive Anmeldung voraus. Danach prüfen:
+`gh` war auf diesem Rechner nicht installiert; die CLI wurde portabel unter
+`%TEMP%\ghdl` entpackt und über den Gerätefluss angemeldet, ohne
+Systeminstallation. Danach prüfen:
 
 ```bash
 git remote -v
@@ -332,27 +334,25 @@ für den Release.
 Nach jeder Änderung: Version erhöhen, bauen, committen, taggen, Release
 veröffentlichen, im Directory erneut prüfen lassen.
 
-## 9. Was der Agent nicht tun kann
+## 9. Was noch offen ist
 
-Ein öffentliches Repository anzulegen und ein Obsidian-Konto zu verknüpfen
-sind kontobezogene Aktionen. Auf diesem Rechner existieren weder
-GitHub-Zugangsdaten noch ein Obsidian-Login. Deshalb endet die Automatisierung
-an dieser Stelle bewusst:
+Abgeschlossen sind Repository, Push, Tag und Release. Offen ist allein die
+Einreichung im Community-Verzeichnis: Sie braucht ein angemeldetes
+Obsidian-Konto mit verknüpftem GitHub-Konto. Ohne dieses Konto lässt sich das
+Formular in §5 nicht abschicken, und ein Konto für den Nutzer anzulegen ist
+keine Aufgabe, die ein Agent übernehmen kann.
 
-- Das lokale Repository ist vorbereitet und committet.
-- Die Befehle in §3 und §4 sind vollständig; sie brauchen nur eine Anmeldung.
-- Die Formularwerte in §5 sind vollständig; sie brauchen nur das verknüpfte
-  Konto.
-
-Sobald `gh auth login` erfolgreich war, kann der Rest in einem Durchlauf
-ausgeführt werden:
+Der Weg für spätere Versionen bleibt derselbe:
 
 ```bash
-gh repo create excalidraw-relay-sync --public --source=. --remote=origin \
-  --description "Real-time collaboration for Excalidraw drawings in a Relay vault, using Relay's public plugin API." \
-  --push
-git tag -a 0.1.0 -m "0.1.0"
-git push origin 0.1.0
+npm run build
+git add main.js manifest.json versions.json package.json CHANGELOG.md
+git commit -m "Release 0.1.1"
+git tag -a 0.1.1 -m "0.1.1"
+git push origin main
+git push origin 0.1.1
 ```
 
-Danach den Draft-Release veröffentlichen und die Einreichung in §5 ausführen.
+Danach den vom Workflow angelegten Draft prüfen und veröffentlichen
+(`gh release edit 0.1.1 --draft=false`). Bei Updates entfällt die Einreichung
+in §5; Obsidian liest neue Releases selbst. ✅

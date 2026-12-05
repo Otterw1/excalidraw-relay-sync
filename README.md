@@ -12,16 +12,18 @@ Synchronisationsinfrastruktur.
 > möglich; die Begründung und ein minimaler Erweiterungsvorschlag stehen in
 > [`docs/relay-api-requirements.md`](docs/relay-api-requirements.md).
 
-> **Status:** Externe Obsidian-Erweiterung (kein Core-Plugin), Version 0.1.0.
+> **Status:** Externe Obsidian-Erweiterung (kein Core-Plugin), Version 0.1.0,
+> öffentlich unter [Otterw1/excalidraw-relay-sync](https://github.com/Otterw1/excalidraw-relay-sync)
+> mit [Release 0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0).
 > Die Einreichung in das Community-Verzeichnis ist vorbereitet, aber noch nicht
 > erfolgt. Die Laufzeitprüfung mit Obsidian, Relay und zwei Geräten steht aus –
 > die genaue Liste steht in [Kompatibilität §5](docs/compatibility.md#5-getestete-umgebungen).
 
 ## Schnellstart
 
-1. **Installieren.** Manuell (drei Dateien) oder – sobald ein öffentliches
-   Release existiert – über BRAT bzw. das Community-Verzeichnis; alle Wege
-   stehen in [Installation](docs/installation.md).
+1. **Installieren.** Manuell (drei Dateien), über BRAT mit dem Repository
+   `Otterw1/excalidraw-relay-sync` oder – nach der Einreichung – über das
+   Community-Verzeichnis; alle Wege stehen in [Installation](docs/installation.md).
 2. **Aktivieren.** *Einstellungen → Community-Plugins → Excalidraw Relay Sync*.
 3. **Prüfen.** Befehl **Show Relay sync diagnostics** ausführen. Erwartet:
    `Relay API: available`, `View registration: active`, `Live sync: on`.
