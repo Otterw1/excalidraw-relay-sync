@@ -35,13 +35,13 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 
 | Anforderung | Umsetzung in diesem Repository | Status |
 |---|---|---|
-| öffentliches GitHub-Repository mit Quellcode | vorhanden, sobald gepusht | ⛔ bis §3 |
+| öffentliches GitHub-Repository mit Quellcode | [Otterw1/excalidraw-relay-sync](https://github.com/Otterw1/excalidraw-relay-sync) | ✅ |
 | `README.md` im Wurzelverzeichnis, Zweck und Benutzung | `README.md` | ✅ |
 | `LICENSE` im Wurzelverzeichnis | `LICENSE` (MIT) | ✅ |
 | `manifest.json` im Wurzelverzeichnis | `manifest.json` | ✅ |
 | `version` im Format `x.y.z` | `0.1.0` | ✅ |
-| Release-Tag exakt gleich `version` | `0.1.0` (ohne `v`) | ⛔ bis §4 |
-| Release-Assets `main.js`, `manifest.json`, `styles.css` | gebaut bzw. vorhanden | ⛔ bis §4 |
+| Release-Tag exakt gleich `version` | `0.1.0` (ohne `v`) | ✅ |
+| Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets am Release 0.1.0 | ✅ |
 | Beschreibung ≤ 250 Zeichen, endet mit `.` | 102 Zeichen | ✅ |
 | `id` einzigartig, ohne `obsidian` | `excalidraw-relay-sync` | ✅ |
 | Name ohne „Obsidian“, nicht endend auf „Plugin“ | `Excalidraw Relay Sync` | ✅ |
@@ -49,7 +49,7 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `isDesktopOnly` korrekt | `false`; keine Node-/Electron-API | ✅ |
 | Befehls-IDs ohne Plugin-ID | `check-current-drawing`, `show-relay-diagnostics` | ✅ |
 | kein Beispielcode aus dem Template | keiner | ✅ |
-| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ (Workflow) / ⛔ (nicht gelaufen) |
+| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ (Lauf [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091)) |
 
 Die Version im Manifest ist die Version, die Obsidian für die Installation
 verwendet. Sie muss zum Tag und zu `versions.json` passen.
@@ -202,7 +202,8 @@ Der Workflow `.github/workflows/release.yml` läuft bei jedem Tag:
 4. baut `main.js` mit esbuild,
 5. erzeugt eine Build-Attestation für die drei Assets,
 6. legt einen **Draft**-Release mit `main.js`, `manifest.json` und
-   `styles.css` an.
+   `styles.css` an; die Notizen stammen aus dem passenden Abschnitt von
+   `CHANGELOG.md`.
 
 Danach auf GitHub **Releases → Draft → Edit** die Notizen prüfen und
 **Publish release** wählen. Der Draft ist noch kein Release; ohne
@@ -301,23 +302,26 @@ Das ist der schnellste Weg für Beta-Tester, bevor die Directory-Einreichung
 durch ist. Die Release-Assets müssen auch hier stimmen; BRAT ist kein Ersatz
 für den Release.
 
-## 7. Checkliste vor dem Push
+## 7. Checkliste
 
-- [ ] `npm run typecheck` grün
-- [ ] `bun test` grün (204 Tests bei 0.1.0)
-- [ ] `npm run build` grün; `main.js` nicht leer
-- [ ] `manifest.json` und `versions.json` haben dieselbe Version
-- [ ] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
-- [ ] `LICENSE` vorhanden
-- [ ] keine Tokens, `.env`-Dateien, `node_modules` oder Screenshots mit
+Für 0.1.0 am 5. Dezember 2026 abgehakt; nur die Einreichung im
+Community-Verzeichnis steht noch aus.
+
+- [x] `npm run typecheck` grün
+- [x] `bun test` grün (204 Tests bei 0.1.0)
+- [x] `npm run build` grün; `main.js` nicht leer
+- [x] `manifest.json` und `versions.json` haben dieselbe Version
+- [x] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
+- [x] `LICENSE` vorhanden
+- [x] keine Tokens, `.env`-Dateien, `node_modules` oder Screenshots mit
       persönlichen Daten im Commit
-- [ ] `git status` sauber
-- [ ] Repository ist **public**
-- [ ] Release-Tag exakt gleich der Manifest-Version
-- [ ] Release-Assets `main.js`, `manifest.json`, `styles.css`
-- [ ] Draft-Release veröffentlicht, nicht nur angelegt
+- [x] `git status` sauber
+- [x] Repository ist **public**
+- [x] Release-Tag exakt gleich der Manifest-Version
+- [x] Release-Assets `main.js`, `manifest.json`, `styles.css`
+- [x] Draft-Release veröffentlicht, nicht nur angelegt
+- [x] Manifest am HEAD des Standard-Branches gepusht
 - [ ] GitHub-Konto im Obsidian-Profil verknüpft
-- [ ] Manifest am HEAD des Standard-Branches gepusht
 - [ ] Einreichung abgeschickt und Review-Status geprüft
 
 ## 8. Wenn das Review Fehler meldet

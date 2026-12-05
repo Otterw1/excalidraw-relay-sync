@@ -76,7 +76,7 @@ Typische Speicherorte:
 | macOS | `~/Documents/<Vault>/.obsidian/plugins/excalidraw-relay-sync/` |
 | Linux | `~/Documents/<Vault>/.obsidian/plugins/excalidraw-relay-sync/` |
 | Android | `<Vault>/.obsidian/plugins/excalidraw-relay-sync/` (Dateimanager-Zugriff je nach Android-Version eingeschränkt) ❓ |
-| iOS/iPadOS | über die Dateien-App im Obsidian-Container; `.obsidian` ist dort normalerweise verborgen. Die manuelle Installation ist unpraktisch; nutze das Community-Verzeichnis oder BRAT, sobald verfügbar. ❓ |
+| iOS/iPadOS | über die Dateien-App im Obsidian-Container; `.obsidian` ist dort normalerweise verborgen. Die manuelle Installation ist unpraktisch; nutze BRAT oder – nach der Einreichung – das Community-Verzeichnis. ❓ |
 
 Die App ist **nicht** als Desktop-only deklariert (`isDesktopOnly: false`) und
 benutzt keine Node.js- oder Electron-API. ✅ (`manifest.json`, `src/main.ts`)
@@ -247,7 +247,7 @@ Zwei Einschränkungen:
 | Status `Relay sync: error` | `registerTextView` hat geworfen | Tooltip und Diagnosezeile `Last registration error` lesen; Relay neu laden |
 | Status `Relay sync: compressed` trotz Auto-Decompress | siehe [Benutzerhandbuch, Fehlerbilder](user-guide.md#8-fehlerbilder) | Grund in `Auto-decompress last attempt` lesen |
 | Plugin funktioniert nach Update nicht | alte `main.js` oder alter Manifest-Cache | Datei ersetzen, Obsidian vollständig neu starten |
-| Mobile: Plugin nicht sichtbar | manueller Kopiervorgang im App-Sandbox nicht möglich | Community-Verzeichnis oder BRAT nutzen, sobald verfügbar; manuelle Mobile-Installation ist nicht getestet ❓ |
+| Mobile: Plugin nicht sichtbar | manueller Kopiervorgang im App-Sandbox nicht möglich | BRAT nutzen (Community-Verzeichnis erst nach der Einreichung); manuelle Mobile-Installation ist nicht getestet ❓ |
 
 ## 9. Was das Plugin im Vault anfasst
 

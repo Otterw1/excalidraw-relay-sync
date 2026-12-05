@@ -15,10 +15,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Use Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -53,6 +53,20 @@ jobs:
             manifest.json
             styles.css
 
+      - name: Extract release notes from CHANGELOG
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          awk -v tag="$tag" '
+            BEGIN { want = "## [" tag "]" }
+            index($0, want) == 1 { on = 1; print; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            printf 'Release %s\n' "$tag" > release-notes.md
+          fi
+          wc -l release-notes.md
+
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,5 +75,5 @@ jobs:
           gh release create "$tag" \
             --title="$tag" \
             --draft \
-            --generate-notes \
+            --notes-file release-notes.md \
             main.js manifest.json styles.css

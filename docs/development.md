@@ -258,7 +258,8 @@ npm run build
 git add main.js manifest.json versions.json package-lock.json
 git commit -m "Release 0.1.1"
 git tag -a 0.1.1 -m "0.1.1"
-git push origin main --tags
+git push origin main
+git push origin 0.1.1
 ```
 
 Der Tag **ohne** `v` muss exakt der `version` in `manifest.json` entsprechen.
@@ -266,7 +267,9 @@ Der Workflow `.github/workflows/release.yml` installiert mit `npm ci`, führt
 `bun test` aus, baut mit `npm run build`, prüft die Tag-Gleichheit, erzeugt eine
 Build-Attestation und legt einen **Draft**-Release mit `main.js`,
 `manifest.json` und `styles.css` an. Der Draft wird manuell geprüft und
-veröffentlicht. ✅ (Workflow; auf GitHub **nicht ausgeführt**)
+veröffentlicht. ✅ (Workflow; Lauf
+[47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091)
+am 5. Dezember 2026, grün)
 
 Manuell ohne Workflow:
 
