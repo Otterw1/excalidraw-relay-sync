@@ -74,7 +74,8 @@ export default class SynqraRelayPlugin extends Plugin {
 
     this.registerView(
       RELAY_TRANSPORT_VIEW_TYPE,
-      (leaf) => new RelayLogView(leaf, this.transport),
+      (leaf) =>
+        new RelayLogView(leaf, this.transport, () => this.scheduleIdleClear()),
     );
     this.addSettingTab(new SettingsTab(this.app, this));
 

@@ -1,5 +1,6 @@
 import {
   AbstractInputSuggest,
+  Notice,
   PluginSettingTab,
   Setting,
   TFolder,
@@ -199,5 +200,8 @@ export class SettingsTab extends PluginSettingTab {
     if (next === this.plugin.settings.transportLogPath) return;
     this.plugin.settings.transportLogPath = next;
     void this.plugin.saveSettings();
+    new Notice(
+      "Synqra Relay: log path saved. Reopen the transport view to switch to it.",
+    );
   }
 }

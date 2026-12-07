@@ -6,7 +6,7 @@ commit `e6ae5f2`). Its Excalidraw engine uses Relay's public text-view API
 instead of Synqra's own WebSocket server. Notes stay with Relay's own
 collaboration; this plugin does not bind Markdown editors.
 
-> **Status: 0.1.0, unpublished.** A two-client run reported that live updates
+> **Status: 0.1.1, unpublished.** A two-client run reported that live updates
 > work but are slow. This revision removes every avoidable delay on the
 > plugin's side (see **Latency**) and adds a fake-Obsidian harness for the
 > binding's batching and lifetime and for log provisioning. It has not been
@@ -531,7 +531,7 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 159 tests cover the log codec, transport batching, full replay and
+The 160 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings

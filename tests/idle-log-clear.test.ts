@@ -147,16 +147,23 @@ describe("IdleLogClear", () => {
     expect(state.timer.pending).toBe(0);
   });
 
-  test("loading keeps retrying even after the busy budget is spent", async () => {
-    const state = harness(0);
+  test("loading is bounded, then a load callback starts a fresh clear", async () => {
+    const state = harness(1);
     state.viewState = "loading";
     state.scheduler.request();
+    expect(state.timer.pending).toBe(1);
 
     state.timer.fire();
     await settle();
+    expect(state.timer.pending).toBe(0);
 
-    expect(state.clears).toBe(0);
+    // RelayLogView calls back when the file has loaded.
+    state.viewState = "ready";
+    state.scheduler.request();
     expect(state.timer.pending).toBe(1);
+    state.timer.fire();
+    await settle();
+    expect(state.clears).toBe(1);
   });
 
   test("an unconfirmed line is retried, then bounded", async () => {

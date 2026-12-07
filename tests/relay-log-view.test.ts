@@ -66,10 +66,11 @@ class FakeTransport {
 
 type View = InstanceType<typeof RelayLogView>;
 
-function makeView(transport: FakeTransport): View {
+function makeView(transport: FakeTransport, onLoaded?: () => void): View {
   const view = new RelayLogView(
     {} as unknown as WorkspaceLeaf,
     transport.asTransport(),
+    onLoaded,
   );
   view.file = fileAt(PATH);
   return view;
@@ -176,6 +177,17 @@ describe("RelayLogView save guard", () => {
     expect(view.replace("COMPACTED\n")).toBe(false);
 
     expect(view.data).toBe("");
+  });
+
+  test("onLoadFile calls the load callback for idle clearing", async () => {
+    let loaded = 0;
+    const view = makeView(new FakeTransport(), () => {
+      loaded += 1;
+    });
+
+    await view.onLoadFile(fileAt(PATH));
+
+    expect(loaded).toBe(1);
   });
 
   test("onUnloadFile saves before invalidating the guard", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "synqra-relay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Excalidraw-only fork of Synqra that carries Yjs updates over Relay's public text-view API.",
   "private": true,
   "type": "module",

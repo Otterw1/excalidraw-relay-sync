@@ -2,7 +2,7 @@
 
 Notable changes to Synqra Relay. The plugin has no tagged release yet.
 
-## [Unreleased]
+## [0.1.1] - Unreleased
 
 ### Added
 

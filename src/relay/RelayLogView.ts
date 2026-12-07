@@ -23,6 +23,7 @@ export class RelayLogView extends TextFileView implements TransportSink {
   constructor(
     leaf: WorkspaceLeaf,
     private readonly transport: RelayTransport,
+    private readonly onLoaded?: () => void,
   ) {
     super(leaf);
   }
@@ -72,6 +73,7 @@ export class RelayLogView extends TextFileView implements TransportSink {
     this.loadedPath = file.path;
     this.transport.sinkReady(this);
     this.render();
+    this.onLoaded?.();
   }
 
   override async onUnloadFile(file: TFile): Promise<void> {

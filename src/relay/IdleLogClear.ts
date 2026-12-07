@@ -50,7 +50,14 @@ export class IdleLogClear {
       return;
     }
     if (!this.options.hasOpenedDrawing()) return;
-    if (this.options.viewState() === "closed") return;
+
+    const state = this.options.viewState();
+    if (state === "closed") return;
+    // Loading is bounded like a busy line. The view calls back when it has
+    // loaded, so a slow load can still trigger a fresh request later.
+    if (state === "loading" && this.attempts >= this.options.maxRetries) {
+      return;
+    }
     if (this.handle !== null) return;
 
     this.handle = this.options.timer.schedule(() => {
@@ -76,9 +83,7 @@ export class IdleLogClear {
     const state = this.options.viewState();
     if (state === "closed") return;
     if (state === "loading") {
-      // Loading is not a spinner: the view is open and will become ready.
-      // Keep asking without consuming the unconfirmed-line retry budget.
-      this.request();
+      this.retry();
       return;
     }
 
