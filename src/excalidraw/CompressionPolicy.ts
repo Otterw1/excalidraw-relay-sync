@@ -4,8 +4,8 @@
  * Decompressing a file once is not enough: `ExcalidrawView` decides on every
  * save from `plugin.settings.compress` whether to write a `compressed-json`
  * ladder again (`src/view/ExcalidrawView.ts`, `src/core/settingsDefaults.ts`).
- * While Auto-decompress and Live Sync are active, this policy keeps that value
- * `false` in memory and re-asserts it on every refresh.
+ * While Auto-decompress is active and Relay is installed, this policy keeps
+ * that value `false` in memory and re-asserts it on every refresh.
  *
  * It deliberately never writes `true` back. When the feature is switched off,
  * the current value can be `false` because this plugin turned it off, because
@@ -56,8 +56,8 @@ export class CompressionPolicy {
   /**
    * Enforce or release the session override.
    *
-   * `active` is the user's Auto-decompress setting combined with an active
-   * Relay registration; the caller owns that decision.
+   * `active` is the user's Auto-decompress setting combined with Relay being
+   * installed; the caller owns that decision.
    */
   apply(active: boolean): CompressionPolicyStatus {
     const plugin = this.deps.getExcalidrawPlugin();
@@ -90,7 +90,9 @@ export class CompressionPolicy {
       disabledByPlugin: result === "disabled",
     };
     if (result === "disabled") {
-      this.deps.log.info("temporarily disabled Excalidraw JSON compression for live sync");
+      this.deps.log.info(
+        "temporarily disabled Excalidraw JSON compression for file-text sync",
+      );
     }
     return result;
   }

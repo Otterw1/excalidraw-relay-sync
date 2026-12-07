@@ -9,7 +9,7 @@ import {
   RELAY_API_READY_EVENT,
   RELAY_PLUGIN_ID,
 } from "./relay/RelayCompatibility";
-import { RelayTextViewRegistration } from "./relay/RelayTextViewRegistration";
+import { RelayTextViewCleanup } from "./relay/RelayTextViewCleanup";
 import {
   EXCALIDRAW_PLUGIN_ID,
   EXCALIDRAW_VIEW_TYPE,
@@ -19,7 +19,10 @@ import {
 } from "./excalidraw/ExcalidrawAdapter";
 import { analyzeExcalidrawMarkdown } from "./excalidraw/SceneFormat";
 import type { SceneAnalysis } from "./excalidraw/SceneFormat";
-import { AutoDecompressor } from "./excalidraw/AutoDecompress";
+import {
+  AutoDecompressor,
+  autoDecompressEnabled,
+} from "./excalidraw/AutoDecompress";
 import type { AutoDecompressResult, DecompressVault } from "./excalidraw/AutoDecompress";
 import { CompressionPolicy } from "./excalidraw/CompressionPolicy";
 import { ConversionReporter } from "./status/ConversionReport";
@@ -52,18 +55,28 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
 
   private readonly logger = new Logger("[excalidraw-relay-sync]");
   private connector: RelayConnector | null = null;
-  private registration: RelayTextViewRegistration | null = null;
+  /** Removes the view-type row that 0.1.0 wrote into Relay. Never registers. */
+  private registrationCleanup: RelayTextViewCleanup | null = null;
+  /** Set before the asynchronous teardown; no later conversion may write. */
+  private unloaded = false;
   private statusBar: SyncStatusBar | null = null;
   private refreshTimer: number | null = null;
   private compatibility: CompatibilityReport = inspectRelayPlugin(undefined);
-  private registrationError: string | null = null;
   /** Drawings already warned about in this session. */
   private readonly warnedCompressedPaths = new Set<string>();
   /** Converts compressed drawings, with per-session retry state. */
   private readonly autoDecompressor = new AutoDecompressor({
     vault: this.createDecompressVault(),
     getExcalidrawPlugin: () => getPluginInstance(this.app, EXCALIDRAW_PLUGIN_ID),
-    isEnabled: () => this.settings.autoDecompress && this.currentRegistrationActive(),
+    // Relay's ordinary document sync works without its plugin API. The API is
+    // only needed for the Relay user row and for the legacy-registration
+    // cleanup, so a missing API must not block preparing drawings.
+    isEnabled: () =>
+      autoDecompressEnabled({
+        unloaded: this.unloaded,
+        autoDecompress: this.settings.autoDecompress,
+        relayInstalled: this.compatibility.status !== "missing-plugin",
+      }),
     currentViews: (path) =>
       this.openDrawings().find((drawing) => drawing.path === path)?.views ?? null,
     log: this.logger,
@@ -83,6 +96,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   });
 
   override async onload(): Promise<void> {
+    this.unloaded = false;
     await this.loadSettings();
 
     this.statusBar = new SyncStatusBar(this.addStatusBarItem(), () => void this.showDiagnostics());
@@ -106,7 +120,11 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     this.connector.start();
     this.connector.onReady(() => this.refresh());
 
-    this.registration = new RelayTextViewRegistration(
+    // 0.1.0 registered the Excalidraw view type here. That made Relay attach a
+    // text pipeline an Excalidraw view cannot feed, and it suppressed Relay's
+    // disk ingest while the drawing was open. The plugin now asks Relay to
+    // remove that row and leaves the file to Relay's ordinary document sync.
+    this.registrationCleanup = new RelayTextViewCleanup(
       this.manifest.id,
       EXCALIDRAW_VIEW_TYPE,
       this.logger,
@@ -153,15 +171,15 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   }
 
   override onunload(): void {
+    this.unloaded = true;
     if (this.refreshTimer !== null) {
       window.clearTimeout(this.refreshTimer);
       this.refreshTimer = null;
     }
     this.analysisToken += 1;
-    // Hand the view type back so Relay stops treating drawings as shared
-    // documents when this plugin is gone.
-    const api = this.connector?.resolve() ?? null;
-    this.registration?.sync(api, false);
+    // One last idempotent request in case an earlier attempt failed. The row
+    // belongs to this plugin whether or not this session got to clean it up.
+    this.registrationCleanup?.cleanup(this.connector?.resolve() ?? null);
     this.compressionPolicy.release();
     this.connector?.dispose();
     this.statusBar?.destroy();
@@ -173,17 +191,14 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     // Turning the warning back on is a request to be told again, even about a
     // drawing that was already warned about before the setting was switched off.
     if (patch.warnOnCompressed === true) this.warnedCompressedPaths.clear();
-    // Re-enabling either feature is a request to try again on the next open.
-    if (patch.autoDecompress === true || patch.liveSync === true) {
+    // Re-enabling auto-decompress is a request to try again on the next open.
+    if (patch.autoDecompress === true) {
       this.autoDecompressor.reset();
+      this.conversionReporter.reset();
     }
-    if (patch.autoDecompress === true) this.conversionReporter.reset();
     this.logger.setDebugEnabled(this.settings.debugLogging);
     await this.saveData(this.settings);
     this.refresh();
-    if (patch.liveSync === true && this.compatibility.status === "missing-plugin") {
-      new Notice("Relay is not installed. Live sync starts once Relay is available.");
-    }
   }
 
   /**
@@ -205,9 +220,10 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
       relayUser: facts.relayUser,
       excalidrawInstalled: facts.excalidrawInstalled,
       excalidrawVersion: facts.excalidrawVersion,
-      registrationActive: this.currentRegistrationActive(),
-      registrationError: this.compatibility.canRegisterTextView ? this.registrationError : null,
-      liveSync: this.settings.liveSync,
+      legacyRegistration: this.registrationCleanup?.current() ?? {
+        status: "unavailable",
+        error: null,
+      },
       warnOnCompressed: this.settings.warnOnCompressed,
       autoDecompress: this.settings.autoDecompress,
       excalidrawCompression: facts.excalidrawCompression,
@@ -252,41 +268,25 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     };
   }
 
-  /**
-   * Reconcile the registration with the capability just read.
-   * Returns whether Relay is currently driving Excalidraw views.
-   */
-  private syncRegistration(): boolean {
-    if (!this.registration) return false;
-    const desired = this.settings.liveSync && this.compatibility.canRegisterTextView;
-    const state = this.registration.sync(this.connector?.resolve() ?? null, desired);
-    this.registrationError = state.error;
-    return state.active;
-  }
-
-  /** What the session can honestly claim, without touching Relay. */
-  private currentRegistrationActive(): boolean {
-    const registered = this.registration?.isActive() ?? false;
-    return registered && this.compatibility.canRegisterTextView;
-  }
-
-  /** Re-evaluate Relay capability, registration and the active drawing. */
+  /** Re-evaluate Relay capability, the legacy row and the active drawing. */
   refresh(): void {
-    if (!this.connector || !this.registration || !this.statusBar) return;
+    if (!this.connector || !this.statusBar) return;
 
     const facts = this.collectFacts();
-    const registrationActive = this.syncRegistration();
+    // Safe on every refresh: the cleanup class repeats the API request only
+    // after an API change or a failure.
+    this.registrationCleanup?.cleanup(this.connector.resolve() ?? null);
     const drawings = this.openDrawings();
     const drawing = drawings.find((candidate) => candidate.isActive) ?? null;
-    this.compressionPolicy.apply(this.settings.autoDecompress && registrationActive);
+    // Only the file text is prepared. Relay's file sync works with its API
+    // absent, but nothing is written when Relay itself is not installed.
+    this.compressionPolicy.apply(
+      this.settings.autoDecompress && facts.relayInstalled,
+    );
     const input: SyncStateInput = {
       relayInstalled: facts.relayInstalled,
       relayApiStatus: this.compatibility.status,
-      canRegisterTextView: this.compatibility.canRegisterTextView,
       excalidrawInstalled: facts.excalidrawInstalled,
-      liveSync: this.settings.liveSync,
-      registrationActive,
-      registrationError: this.registrationError,
       relayUserName: facts.relayUser?.name ?? null,
       autoDecompress: this.settings.autoDecompress,
       drawing: null,
@@ -332,11 +332,10 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   /**
    * Convert compressed drawings and update the focused drawing's status.
    *
-   * Every open drawing is offered to the converter, active first. Relay
-   * registers a view type and attaches already open views, so a background
-   * drawing can be shared too; leaving it compressed would leave it
-   * unmergeable. The status line and the warning describe the focused drawing
-   * only.
+   * Every open drawing is offered to the converter, active first. Relay syncs
+   * every file in a shared folder, including one open in a background pane;
+   * leaving it compressed would leave it unmergeable. The status line and the
+   * warning describe the focused drawing only.
    */
   private async applyDrawingAnalysis(
     drawing: OpenDrawing | null,
@@ -346,9 +345,9 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     const token = (this.analysisToken += 1);
 
     // Auto-decompress must run even when both output surfaces are hidden.
-    const needsStatus = this.settings.showStatusBar && input.registrationActive;
-    const needsWarning = this.settings.warnOnCompressed && input.registrationActive;
-    const needsAutoDecompress = input.autoDecompress && input.registrationActive;
+    const needsStatus = this.settings.showStatusBar && input.relayInstalled;
+    const needsWarning = this.settings.warnOnCompressed && input.relayInstalled;
+    const needsAutoDecompress = input.autoDecompress && input.relayInstalled;
     if (!needsStatus && !needsWarning && !needsAutoDecompress) return;
 
     const conversions = needsAutoDecompress
@@ -380,7 +379,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     this.warnAboutCompressed(
       drawing,
       analysis,
-      input.registrationActive,
+      input.relayInstalled,
       dirtyCheckUnavailable.has(drawing.path),
     );
     this.statusBar.setState(
@@ -445,7 +444,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   private warnAboutCompressed(
     drawing: OpenDrawing,
     analysis: SceneAnalysis,
-    syncActive: boolean,
+    relayAvailable: boolean,
     dirtyCheckUnavailable: boolean,
   ): void {
     if (analysis.storage !== "compressed-json") {
@@ -459,7 +458,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
       !shouldWarnCompressed({
         storage: analysis.storage,
         warnOnCompressed: this.settings.warnOnCompressed,
-        syncActive,
+        relayAvailable,
         alreadyWarned: this.warnedCompressedPaths.has(drawing.path),
       })
     ) {
@@ -491,8 +490,8 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
         autoDecompress: last ? { status: last.status, reason: last.reason } : null,
       };
     }
-    // Unloaded while the file was being read. Also keeps `getDiagnostics` from
-    // registering the view type again after `onunload` released it.
+    // Unloaded while the file was being read; do not open a window against a
+    // torn-down plugin.
     if (!this.statusBar) return;
     new DiagnosticsModal(this.app, this.getDiagnostics(facts)).open();
   }

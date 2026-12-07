@@ -5,22 +5,25 @@ import { isRecord } from "../utils/records";
  *
  * `coerceSettings` is deliberately total: a `data.json` written by an older or
  * newer build, or hand-edited by a user, must never be able to break loading.
+ *
+ * `liveSync` from 0.1.0 is intentionally ignored. That build registered the
+ * Excalidraw view type with Relay, but an open Excalidraw view cannot be driven
+ * by Relay's text pipeline: its autosave bypasses `TextFileView.requestSave`
+ * and its `setViewData` ignores the already-loaded file. The plugin now leaves
+ * the view type unregistered and relies on Relay's ordinary document sync.
  */
 export interface RelaySyncSettings {
-  /** Hand Excalidraw views over to Relay's live text collaboration. */
-  liveSync: boolean;
   /** Show the compact sync state in the status bar. */
   showStatusBar: boolean;
   /** Verbose console logging. */
   debugLogging: boolean;
   /** Explain why a compressed drawing cannot be merged live. */
   warnOnCompressed: boolean;
-  /** Convert compressed scenes to plain JSON before Relay shares them. */
+  /** Convert compressed scenes to plain JSON so Relay can merge the text. */
   autoDecompress: boolean;
 }
 
 export const DEFAULT_SETTINGS: RelaySyncSettings = {
-  liveSync: true,
   showStatusBar: true,
   debugLogging: false,
   warnOnCompressed: true,
@@ -28,7 +31,6 @@ export const DEFAULT_SETTINGS: RelaySyncSettings = {
 };
 
 const BOOLEAN_KEYS = [
-  "liveSync",
   "showStatusBar",
   "debugLogging",
   "warnOnCompressed",

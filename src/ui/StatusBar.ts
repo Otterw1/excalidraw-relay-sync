@@ -37,7 +37,6 @@ export class SyncStatusBar {
       "active",
       "inactive",
       "warning",
-      "error",
       "unavailable",
     ] as const satisfies readonly SyncStateKind[]) {
       this.el.toggleClass(`is-${kind}`, state.kind === kind);

@@ -23,11 +23,7 @@ function input(overrides: Partial<SyncStateInput> = {}): SyncStateInput {
   return {
     relayInstalled: true,
     relayApiStatus: "available",
-    canRegisterTextView: true,
     excalidrawInstalled: true,
-    liveSync: true,
-    registrationActive: true,
-    registrationError: null,
     relayUserName: "Anna",
     autoDecompress: true,
     drawing: null,
@@ -52,38 +48,36 @@ describe("computeSyncState", () => {
     expect(state.text).toContain("no Relay");
   });
 
-  test("reports Relay before it has published an API", () => {
+  test("reports Relay before it has published an API without claiming sync is off", () => {
     const state = computeSyncState(input({ relayApiStatus: "missing-api" }));
-    expect(state.kind).toBe("unavailable");
+    expect(state.kind).toBe("warning");
     expect(state.text).toBe("Relay sync: Relay not ready");
+    expect(state.tooltip).toContain("still syncs the drawing file as text");
   });
 
-  test("reports an unsupported Relay build", () => {
+  test("warns about an incomplete Relay API", () => {
+    const state = computeSyncState(input({ relayApiStatus: "incomplete-api" }));
+    expect(state.kind).toBe("warning");
+    expect(state.text).toBe("Relay sync: Relay API incomplete");
+    expect(state.tooltip).toContain("cannot request removal of the view registration");
+  });
+
+  test("says decompress is off when the user disabled it", () => {
     const state = computeSyncState(
-      input({ relayApiStatus: "incomplete-api", canRegisterTextView: false }),
-    );
-    expect(state.kind).toBe("unavailable");
-    expect(state.text).toContain("unsupported");
-  });
-
-  test("surfaces a rejected registration", () => {
-    const state = computeSyncState(input({ registrationError: "relay is unloading" }));
-    expect(state.kind).toBe("error");
-    expect(state.tooltip).toContain("relay is unloading");
-  });
-
-  test("says off when live sync is disabled, even for a compressed drawing", () => {
-    const state = computeSyncState(
-      input({ liveSync: false, drawing: { path: "a.md", analysis: analysis({ storage: "compressed-json" }) } }),
+      input({
+        autoDecompress: false,
+        drawing: { path: "a.md", analysis: analysis({ storage: "compressed-json" }) },
+      }),
     );
     expect(state.kind).toBe("inactive");
-    expect(state.text).toBe("Relay sync: off");
+    expect(state.text).toBe("Relay sync: decompress off");
   });
 
   test("is ready when no drawing is focused", () => {
     const state = computeSyncState(input({ drawing: null }));
     expect(state.kind).toBe("inactive");
     expect(state.text).toBe("Relay sync: ready");
+    expect(state.tooltip).toContain("after each Excalidraw save");
   });
 
   test("warns about a compressed drawing", () => {
@@ -95,40 +89,44 @@ describe("computeSyncState", () => {
     expect(state.tooltip).toContain("decompresses such drawings automatically");
   });
 
-  test("shows the Relay user for a mergeable drawing", () => {
+  test("shows the Relay user for a mergeable drawing and never says live", () => {
     const state = computeSyncState(withDrawing(analysis()));
     expect(state.kind).toBe("active");
     expect(state.text).toBe("Relay · Anna");
     expect(state.tooltip).toContain("2 elements");
+    expect(state.tooltip).toContain("after each Excalidraw save");
+    expect(state.tooltip).toContain("not live");
+    expect(state.text).not.toContain("live");
   });
 
   test("falls back to a neutral label without a Relay user", () => {
-    const state = computeSyncState(withDrawing(analysis()));
-    expect(state.text).toBe("Relay · Anna");
-    expect(computeSyncState({ ...withDrawing(analysis()), relayUserName: null }).text).toBe(
-      "Relay · live",
-    );
+    const state = computeSyncState({ ...withDrawing(analysis()), relayUserName: null });
+    expect(state.text).toBe("Relay · text");
   });
 
-  test("does not claim success before Relay accepts the registration", () => {
-    const state = computeSyncState({ ...withDrawing(analysis()), registrationActive: false });
-    expect(state.kind).toBe("warning");
-    expect(state.text).toBe("Relay sync: pending");
-  });
-
-  test("marks an unreadable scene instead of reporting zero elements", () => {
+  test("warns instead of claiming an active merge when the scene is unreadable", () => {
     const state = computeSyncState(
       withDrawing(analysis({ elementCount: null, mergeable: false, problems: ["invalid-json"] })),
     );
-    expect(state.tooltip).toContain("scene unreadable");
+    expect(state.kind).toBe("warning");
+    expect(state.text).toBe("Relay sync: unreadable");
+    expect(state.tooltip).toContain("invalid-json");
+    expect(state.tooltip).toContain("cannot tell whether a merge is safe");
+  });
+
+  test("warns for a missing drawing block instead of claiming an active merge", () => {
+    const state = computeSyncState(
+      withDrawing(analysis({ storage: "missing", elementCount: null, mergeable: false, problems: ["missing-drawing-block"] })),
+    );
+    expect(state.text).toBe("Relay sync: unreadable");
   });
 });
 
 describe("compressedWarningText", () => {
-  test("offers auto-decompress instead of the unavailable Excalidraw command", () => {
+  test("offers auto-decompress and names the text-merge risk", () => {
     const text = compressedWarningText("Skizze.excalidraw.md", true);
-    expect(text).toContain("If this drawing is in a Relay shared folder");
-    expect(text).toContain("compressed scene does not survive");
+    expect(text).toContain("Relay syncs a shared drawing by merging its file text");
+    expect(text).toContain("concurrent edits cannot be merged and can be lost");
     expect(text).toContain("decompresses such drawings automatically");
     expect(text).not.toContain("Decompress current Excalidraw file");
     expect(text).toContain("Skizze.excalidraw.md");
@@ -136,7 +134,7 @@ describe("compressedWarningText", () => {
 
   test("points to the setting when auto-decompress is off", () => {
     const text = compressedWarningText("Skizze.excalidraw.md", false);
-    expect(text).toContain("Turn on \"Auto-decompress drawings\"");
+    expect(text).toContain('Turn on "Auto-decompress drawings"');
     expect(text).toContain("Compress Excalidraw JSON in Markdown");
   });
 });
@@ -145,7 +143,7 @@ describe("shouldWarnCompressed", () => {
   const base = {
     storage: "compressed-json" as const,
     warnOnCompressed: true,
-    syncActive: true,
+    relayAvailable: true,
     alreadyWarned: false,
   };
 
@@ -158,9 +156,8 @@ describe("shouldWarnCompressed", () => {
     expect(shouldWarnCompressed({ ...base, warnOnCompressed: false })).toBe(false);
   });
 
-  test("is silent when Relay is not driving drawings", () => {
-    // Relay absent, live sync off, or registration rejected.
-    expect(shouldWarnCompressed({ ...base, syncActive: false })).toBe(false);
+  test("is silent when Relay is not installed", () => {
+    expect(shouldWarnCompressed({ ...base, relayAvailable: false })).toBe(false);
   });
 
   test("is silent for mergeable formats", () => {

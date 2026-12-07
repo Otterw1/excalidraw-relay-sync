@@ -21,13 +21,13 @@
  * - A corrupted or invalid payload is a hard failure. Retrying cannot heal it,
  *   so it is not retried until the user toggles the feature.
  *
- * The controller converts every open drawing, active first. Relay registers a
- * view type rather than a folder and attaches already open views
- * (`registerTextView` calls `refreshLiveViews()`, `src/PublicAPI.ts`), so a
- * drawing in a background pane can be shared too. Converting only the focused
- * drawing would leave that pane compressed and unmergeable. A single dirty
- * background view is saved through Excalidraw exactly like a dirty focused
- * one; only multiple dirty panes of one file are skipped.
+ * The controller converts every open drawing, active first. Relay's ordinary
+ * document sync covers files in shared folders, and its public API does not
+ * say which folders are shared; a drawing in a background pane can be shared
+ * too. Converting only the focused drawing would leave that pane compressed
+ * and unmergeable. A single dirty background view is saved through Excalidraw
+ * exactly like a dirty focused one; only multiple dirty panes of one file are
+ * skipped.
  */
 
 import type { DrawingViewLike, OpenDrawing } from "./ExcalidrawAdapter";
@@ -125,11 +125,23 @@ export interface AutoDecompressSummary {
   reason: AutoDecompressRecordedReason | null;
 }
 
+export interface AutoDecompressGate {
+  /** The plugin has been unloaded; no conversion may start or write. */
+  unloaded: boolean;
+  autoDecompress: boolean;
+  relayInstalled: boolean;
+}
+
+/** Whether an automatic conversion may start or write right now. */
+export function autoDecompressEnabled(gate: AutoDecompressGate): boolean {
+  return !gate.unloaded && gate.autoDecompress && gate.relayInstalled;
+}
+
 export interface AutoDecompressDeps {
   vault: DecompressVault;
   /** Read fresh: Excalidraw may reload and replace its settings object. */
   getExcalidrawPlugin(): unknown;
-  /** The user's setting and Relay's registration, both currently active. */
+  /** The plugin is loaded, the user's setting is on and Relay is installed. */
   isEnabled(): boolean;
   /**
    * Every view currently open for `path`, or `null` when the drawing is no
@@ -279,9 +291,10 @@ export class AutoDecompressor {
   /**
    * Forget the session's conversions, failures and retry budget.
    *
-   * Called when the user switches Auto-decompress or Live Sync back on: that
-   * is an explicit request to try again. A running attempt is not cancelled;
-   * it re-checks `isEnabled()` before it writes.
+   * Called when the user switches Auto-decompress back on or Relay becomes
+   * available: that is an explicit request to try again. A running attempt is
+   * not cancelled; it re-checks `isEnabled()` before it writes, so an unloaded
+   * plugin cannot start another conversion or another direct write.
    */
   reset(): void {
     // A conversion that was already running when the user toggled the feature
@@ -350,7 +363,7 @@ export class AutoDecompressor {
       return failed(path, "read-error");
     }
 
-    // The setting or the registration can change while the read is pending.
+    // The setting or Relay's availability can change while the read is pending.
     if (!this.deps.isEnabled()) return skipped(path, "disabled", source);
     if (source === null) return skipped(path, "file-missing");
     const dirty = drawingDirtyState(drawing);

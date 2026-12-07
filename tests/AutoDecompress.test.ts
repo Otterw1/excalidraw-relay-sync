@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { compressToBase64 } from "lz-string";
 import {
   AutoDecompressor,
+  autoDecompressEnabled,
   DecompressVault,
   MAX_AUTOMATIC_RETRIES,
 } from "../src/excalidraw/AutoDecompress";
@@ -11,6 +12,39 @@ import type { LogSink } from "../src/utils/Logger";
 
 const FENCE = "```";
 const PATH = "Skizze.excalidraw.md";
+
+describe("autoDecompressEnabled", () => {
+  test("refuses to start or write after unload", () => {
+    expect(
+      autoDecompressEnabled({
+        unloaded: true,
+        autoDecompress: true,
+        relayInstalled: true,
+      }),
+    ).toBe(false);
+    expect(
+      autoDecompressEnabled({
+        unloaded: false,
+        autoDecompress: false,
+        relayInstalled: true,
+      }),
+    ).toBe(false);
+    expect(
+      autoDecompressEnabled({
+        unloaded: false,
+        autoDecompress: true,
+        relayInstalled: false,
+      }),
+    ).toBe(false);
+    expect(
+      autoDecompressEnabled({
+        unloaded: false,
+        autoDecompress: true,
+        relayInstalled: true,
+      }),
+    ).toBe(true);
+  });
+});
 
 const SCENE = {
   type: "excalidraw",

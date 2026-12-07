@@ -11,12 +11,16 @@ Grundlage: `zsviczian/obsidian-excalidraw-plugin`, Branch `master`.
 | Basisklasse: **`TextFileView`** | `src/view/ExcalidrawView.ts` → `export default class ExcalidrawView extends TextFileView` ✅ |
 | `getViewData()` liefert `preparedSaveText ?? this.data` | `ExcalidrawView.getViewData()` ✅ |
 | `preparedSaveText` ist `""`, bis der View einen Save vorbereitet hat – **kein** verlässlicher Lesepfad für Dritte | `ExcalidrawView.prepareGetViewDataFromSnapshot()` ✅ |
-| `setViewData(data, clear)` lädt die Zeichnung neu | `ExcalidrawView.setViewData()` ✅ |
-| Speichern läuft über `requestSave()` → `prepareGetViewData()` → `getViewData()` | `ExcalidrawView` ✅ |
+| `setViewData(data, clear)` lädt eine **andere** Datei; bei bereits geladener Datei kehrt es sofort zurück | `ExcalidrawView.setViewData()` ✅ (2.29.4, Zeile 3108: `if (this.textFileViewLoadedFile === targetFile) return;`) |
+| Autosave ruft `ExcalidrawView.save()` direkt auf, **nicht** `TextFileView.requestSave()` | `ExcalidrawView`-Konstruktor (`requestSave`-Abhängigkeit → `this.save`), `ViewSaveCoordinator.setupAutosaveTimer` ✅ (2.29.4, Zeilen 639 und 533) |
+| `getViewData()` liefert den zuletzt vorbereiteten Save-Text; ein Save läuft über `prepareGetViewDataFromSnapshot()` → `getViewData()` → `super.save()` | `ExcalidrawView` ✅ (2.29.4, Zeile 1322) |
 
-Die Basisklasse `TextFileView` ist der entscheidende Punkt: Nur deshalb greift
-Relays `registerTextView` überhaupt
-(`iterateTextFileViews` prüft `leaf.view instanceof TextFileView`). ✅
+Die Basisklasse `TextFileView` ist nötig, damit Relays `iterateTextFileViews`
+den View überhaupt sieht (`leaf.view instanceof TextFileView`). ✅ Sie genügt
+aber nicht: Relay erwartet, dass der View `requestSave()` aufruft und
+`setViewData()` für dieselbe Datei anwendet. Excalidraw tut beides nicht; die
+Live-Registrierung ist deshalb wirkungslos. Die Herleitung steht in
+[`relay-excalidraw-limits.md`](relay-excalidraw-limits.md).
 
 Für eigene Formatprüfungen liest dieses Plugin den Dateitext deshalb über
 `vault.cachedRead` und nicht über `getViewData()`: Bei einer frisch geöffneten,
@@ -93,7 +97,7 @@ die Einstellung nicht aus ist. ✅
 `disableCompression` ist view-intern und wird nach dem Save auf `false`
 zurückgesetzt; es gibt keinen öffentlichen Setter. Dieses Plugin ändert deshalb
 `ExcalidrawPlugin.settings.compress` **im Speicher**, solange Auto-Decompress
-und Live Sync aktiv sind, prüft den Wert bei jedem Refresh erneut und schaltet
+an ist, prüft den Wert bei jedem Refresh erneut und schaltet
 ihn beim Ausschalten oder Entladen nicht wieder ein: Ein automatisches
 Wiedereinschalten könnte eine bewusste Nutzerentscheidung überschreiben und die
 Datei beim nächsten Save wieder komprimieren. Es ruft
@@ -170,9 +174,10 @@ eine zweite, konkurrierende Quelle und würde Doppelarbeit erzeugen.
 ## 7. Was dieses Projekt bewusst nicht anfasst
 
 - Kein Monkey-Patching von `ExcalidrawView` (`setViewData`, `requestSave`,
-  `getViewData`). Relay patcht diese Instanz bereits
-  (`TextFileViewPlugin.install`); ein zweiter Patch würde die Reihenfolge und
-  die Echo-Unterdrückung zerstören. ✅ (Beleg: `src/TextViewPlugin.ts`)
+  `getViewData`). Relay würde die Instanz nur patchen, wenn der View
+  registriert wäre; dieses Plugin registriert ihn nicht. Ein eigener Patch wäre
+  ein zweiter, konkurrierender Save-Pfad und würde Excalidraws
+  `ownWriteReloadGuard` sowie Relays Echo-Unterdrückung umgehen. ✅
 - Kein **laufender** dritter Schreiber. Excalidraw besitzt den Speicherpfad,
   Relay den gemeinsamen Zustand. Die Ausnahme ist die Formatumwandlung von
   `compressed-json` nach `json` beim Öffnen (einmal pro Lauf, begrenzte

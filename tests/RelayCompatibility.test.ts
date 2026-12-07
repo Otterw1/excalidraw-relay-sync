@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   asRelayApi,
   inspectRelayPlugin,
+  KNOWN_V0_METHODS,
   REQUIRED_V0_METHODS,
 } from "../src/relay/RelayCompatibility";
 import type { Api, ApiV0 } from "../src/relay/relay-plugin-api";
@@ -23,7 +24,7 @@ describe("inspectRelayPlugin", () => {
     for (const value of [undefined, null, 42, "relay"]) {
       const report = inspectRelayPlugin(value);
       expect(report.status).toBe("missing-plugin");
-      expect(report.canRegisterTextView).toBe(false);
+      expect(report.presentMethods).toEqual([]);
       expect(report.missingMethods).toEqual([...REQUIRED_V0_METHODS]);
     }
   });
@@ -40,36 +41,58 @@ describe("inspectRelayPlugin", () => {
   test("accepts the documented surface", () => {
     const report = inspectRelayPlugin({ api: createApi() });
     expect(report.status).toBe("available");
-    expect(report.canRegisterTextView).toBe(true);
     expect(report.missingMethods).toEqual([]);
-    expect(report.presentMethods).toEqual([...REQUIRED_V0_METHODS]);
+    expect(report.presentMethods).toEqual([...KNOWN_V0_METHODS]);
   });
 
-  test("keeps a usable subset when a method is missing", () => {
-    // An identity-only build, as described in Relay's own 0.8.12 rollout.
+  test("accepts an API that lacks the registration methods the plugin does not call", () => {
     const api = createApi();
-    const withoutRegistration = {
+    const report = inspectRelayPlugin({
+      api: {
+        v0: {
+          getCurrentUser: api.v0.getCurrentUser,
+          unregisterTextView: api.v0.unregisterTextView,
+        },
+      },
+    });
+    expect(report.status).toBe("available");
+    expect(report.presentMethods).toEqual(["getCurrentUser", "unregisterTextView"]);
+    expect(report.missingMethods).toEqual([]);
+    expect(asRelayApi({ api })).not.toBeNull();
+  });
+
+  test("accepts an api that can clean up without reporting the user", () => {
+    const report = inspectRelayPlugin({
+      api: { v0: { unregisterTextView: () => undefined } },
+    });
+    expect(report.status).toBe("available");
+    expect(report.missingMethods).toEqual([]);
+    expect(report.presentMethods).toEqual(["unregisterTextView"]);
+  });
+
+  test("reports only the methods the plugin needs as missing", () => {
+    const api = createApi();
+    const report = inspectRelayPlugin({
       api: { v0: { getUsers: api.v0.getUsers, getCurrentUser: api.v0.getCurrentUser } },
-    };
-    const report = inspectRelayPlugin(withoutRegistration);
+    });
     expect(report.status).toBe("incomplete-api");
-    expect(report.canRegisterTextView).toBe(false);
-    expect(report.missingMethods).toEqual(["registerTextView", "unregisterTextView"]);
+    expect(report.missingMethods).toEqual(["unregisterTextView"]);
+    expect(report.presentMethods).toEqual(["getUsers", "getCurrentUser"]);
   });
 
   test("ignores non-function members", () => {
     const report = inspectRelayPlugin({
-      api: { v0: { ...createApi().v0, registerTextView: "yes" } },
+      api: { v0: { ...createApi().v0, unregisterTextView: "yes" } },
     });
     expect(report.status).toBe("incomplete-api");
-    expect(report.canRegisterTextView).toBe(false);
+    expect(report.missingMethods).toEqual(["unregisterTextView"]);
   });
 });
 
 describe("asRelayApi", () => {
   test("returns the api object for a complete build", () => {
     const api = createApi();
-    expect(asRelayApi({ api })).toBe(api as unknown as Api);
+    expect(asRelayApi({ api })).toBe(api as never);
   });
 
   test("returns null rather than a partial object", () => {
@@ -78,4 +101,3 @@ describe("asRelayApi", () => {
     expect(asRelayApi(undefined)).toBeNull();
   });
 });
-

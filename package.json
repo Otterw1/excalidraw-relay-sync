@@ -1,7 +1,7 @@
 {
   "name": "excalidraw-relay-sync",
-  "version": "0.1.0",
-  "description": "Obsidian plugin that makes Excalidraw drawings collaborate live through Relay's public plugin API.",
+  "version": "0.1.1",
+  "description": "Obsidian plugin that keeps Excalidraw drawings mergeable through Relay's file sync.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -16,7 +16,8 @@
     "@types/bun": "^1.2.0",
     "esbuild": "^0.28.2",
     "obsidian": "^1.8.7",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "yjs": "^13.6.33"
   },
   "dependencies": {
     "lz-string": "^1.5.0"

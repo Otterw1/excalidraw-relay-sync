@@ -74,7 +74,7 @@ describe("conversionNotices", () => {
     expect(notices[0]?.text).toContain("Excalidraw now saves it uncompressed");
     expect(notices[0]?.durationMs).toBe(8000);
     expect(notices[1]?.text).toBe(
-      "Decompressed 2 other open drawings to plain JSON for Relay (4 elements) so they can be merged as text. Excalidraw now saves them uncompressed; the shared text follows on a following save.",
+      "Decompressed 2 other open drawings to plain JSON for Relay (4 elements) so they can be merged as text. Excalidraw now saves them uncompressed; Relay picks up the new file text when it next syncs the file.",
     );
     expect(notices[1]?.durationMs).toBe(8000);
   });

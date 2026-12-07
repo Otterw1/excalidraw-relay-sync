@@ -152,7 +152,7 @@ Awareness bleibt bei Relay, das Plugin rendert nur.
 
 | DoD-Kriterium | heute | mit `v1` |
 |---|---|---|
-| Änderungen in Echtzeit übertragen | ✅ (Dateitext) | ✅ (elementgenau) |
+| Änderungen übertragen | 🟡 (Dateitext, nach dem Save) | ✅ (elementgenau, live) |
 | Gleichzeitige Änderungen an verschiedenen Elementen | 🟡 | ✅ |
 | Gleichzeitige Änderungen am selben Element (Position vs. Farbe) | 🟡 | ✅ (getrennte Felder) |
 | Deterministische Textzusammenführung | 🟡 | ✅ (`Y.Text` je Element) |
@@ -164,8 +164,10 @@ Awareness bleibt bei Relay, das Plugin rendert nur.
 
 ## 6. Was dieses Plugin bis dahin tut
 
-Es nutzt `registerTextView("excalidraw")` – den einzigen heute vorhandenen
-öffentlichen Weg – und macht dessen Grenzen sichtbar:
+Es nutzt Relays normalen **Datei-Text-Sync** – den einzigen heute tragbaren
+öffentlichen Weg – und macht dessen Grenzen sichtbar. `registerTextView` ruft
+es **nicht** auf; es fragt nur die Entfernung der Zeile an, die 0.1.0
+hinterlassen hat:
 
 - Statusanzeige mit ehrlichem Zustand („Relay bereit“, nicht „verbunden“).
 - Auto-Decompress wandelt `compressed-json` bei jeder offenen Zeichnung in
@@ -174,8 +176,9 @@ Es nutzt `registerTextView("excalidraw")` – den einzigen heute vorhandenen
   Chance hat.
 - Formatprüfung: was komprimiert bleibt, wird als **nicht mergebar** gemeldet,
   statt stillschweigend geteilt zu werden.
-- Diagnosebefehl mit Relay-API-Status, Nutzer, Registrierung und dem expliziten
-  Hinweis, dass Cursor/Presence nicht verfügbar sind.
+- Diagnosebefehl mit Relay-API-Status, Nutzer, Sync-Modus,
+  Altregistrierungs-Cleanup und dem expliziten Hinweis, dass Cursor/Presence
+  nicht verfügbar sind.
 - Kein laufender zweiter Sync-Pfad und kein Fork. Die Schreiboperationen sind
   die Dekompression offener Zeichnungen (einmal pro Lauf, begrenzte Retries)
   und der von Excalidraw selbst ausgeführte Save einer einzelnen dirty Ansicht,

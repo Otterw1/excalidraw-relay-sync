@@ -6,8 +6,9 @@
  * error. Every read therefore resolves the API fresh from the plugin registry,
  * and `system3-relay:api-ready` is the only signal that a new object exists.
  */
-import type { Api, User } from "./relay-plugin-api";
+import type { User } from "./relay-plugin-api";
 import { asRelayApi, RELAY_PLUGIN_ID } from "./RelayCompatibility";
+import type { RelayApi } from "./RelayCompatibility";
 import type { Logger } from "../utils/Logger";
 
 /** The two host capabilities this module needs, injected for testability. */
@@ -18,7 +19,7 @@ export interface RelayConnectorHost {
   onApiReady(callback: () => void): () => void;
 }
 
-export type RelayReadyListener = (api: Api | null) => void;
+export type RelayReadyListener = (api: RelayApi | null) => void;
 
 export class RelayConnector {
   private readonly host: RelayConnectorHost;
@@ -50,7 +51,7 @@ export class RelayConnector {
   }
 
   /** Resolve the current API object. Never cached, per Relay's contract. */
-  resolve(): Api | null {
+  resolve(): RelayApi | null {
     return asRelayApi(this.host.getPlugin(RELAY_PLUGIN_ID));
   }
 
@@ -63,7 +64,7 @@ export class RelayConnector {
 
   getCurrentUser(): User | null {
     const api = this.resolve();
-    if (!api) return null;
+    if (!api || typeof api.v0.getCurrentUser !== "function") return null;
     try {
       return api.v0.getCurrentUser();
     } catch (error) {

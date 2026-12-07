@@ -153,8 +153,8 @@ function batchVerb(results: readonly AutoDecompressResult[]): string {
 function compressionTail(plural: boolean, compression: boolean | null): string {
   if (compression === false) {
     return plural
-      ? "Excalidraw now saves them uncompressed; the shared text follows on a following save."
-      : "Excalidraw now saves it uncompressed; the shared text follows on a following save.";
+      ? "Excalidraw now saves them uncompressed; Relay picks up the new file text when it next syncs the file."
+      : "Excalidraw now saves it uncompressed; Relay picks up the new file text when it next syncs the file.";
   }
   const subject = plural ? "The files are" : "The file is";
   const object = plural ? "them" : "it";

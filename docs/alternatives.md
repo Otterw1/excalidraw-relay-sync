@@ -11,7 +11,7 @@ und kommt deshalb ohne Relay aus.
 |---|---|---|
 | Transport | eigenes TCP (Host/Join), ein Teilnehmer hostet | Relay |
 | Geteiltes Objekt | Excalidraw-Szene: Elemente, eingebettete Dateien, Cursor | Dateitext der Zeichnung (`Y.Text`); komprimierte Szenen werden vorher dekomprimiert |
-| Konflikte | Excalidraws Regel: höhere `version` gewinnt, Gleichstand → kleinere `versionNonce` | Text-Merge von Relay, danach `setViewData` in Excalidraw |
+| Konflikte | Excalidraws Regel: höhere `version` gewinnt, Gleichstand → kleinere `versionNonce` | Text-Merge von Relay; danach übernimmt Excalidraw eingehende Elemente nach `version` |
 | Presence | eigener Kanal, Anzeige über `collaborators` | nicht verfügbar: Relay hat keine Awareness-API |
 | Plattformen | nur Desktop (Node-TCP) | überall, wo Relay läuft; Mobilbetrieb von Relay: ❓ (§5) |
 | Voraussetzung | gleiche Plugin-Version bei allen, erreichbare IP/Port, ggf. Firewall-Freigabe | Relay ≥ 0.8.12 und ein geteilter Ordner |

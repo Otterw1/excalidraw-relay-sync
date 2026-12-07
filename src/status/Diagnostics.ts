@@ -1,6 +1,7 @@
 import type { SceneStorage } from "../excalidraw/SceneFormat";
 import type { AutoDecompressSummary } from "../excalidraw/AutoDecompress";
 import type { CompatibilityStatus } from "../relay/RelayCompatibility";
+import type { TextViewCleanupState } from "../relay/RelayTextViewCleanup";
 import { conversionReasonLabel } from "./ConversionReport";
 
 /**
@@ -18,9 +19,8 @@ export interface DiagnosticsInput {
   relayUser: { name: string; id: string } | null;
   excalidrawInstalled: boolean;
   excalidrawVersion: string | null;
-  registrationActive: boolean;
-  registrationError: string | null;
-  liveSync: boolean;
+  /** Result of requesting removal of the view-type row written by 0.1.0. */
+  legacyRegistration: TextViewCleanupState;
   warnOnCompressed: boolean;
   autoDecompress: boolean;
   /** Excalidraw's current "Compress Excalidraw JSON in Markdown" value. */
@@ -49,6 +49,7 @@ export function diagnosticRows(input: DiagnosticsInput): DiagnosticsRow[] {
     { label: "Relay installed", value: yesNo(input.relayInstalled) },
     { label: "Relay API", value: input.relayApiStatus },
     { label: "Relay API methods", value: joinOrNone(input.presentMethods) },
+    { label: "Sync mode", value: "file text after each save (no live view registration)" },
   ];
   if (input.missingMethods.length > 0) {
     rows.push({ label: "Relay API missing", value: joinOrNone(input.missingMethods) });
@@ -60,8 +61,10 @@ export function diagnosticRows(input: DiagnosticsInput): DiagnosticsRow[] {
     },
     { label: "Excalidraw installed", value: yesNo(input.excalidrawInstalled) },
     { label: "Excalidraw version", value: input.excalidrawVersion ?? "unknown" },
-    { label: "View registration", value: input.registrationActive ? "active" : "inactive" },
-    { label: "Live sync", value: onOff(input.liveSync) },
+    {
+      label: "Legacy view registration",
+      value: cleanupText(input.legacyRegistration),
+    },
     { label: "Auto-decompress drawings", value: onOff(input.autoDecompress) },
     {
       label: "Excalidraw JSON compression",
@@ -73,6 +76,10 @@ export function diagnosticRows(input: DiagnosticsInput): DiagnosticsRow[] {
             : "off",
     },
     { label: "Compressed-drawing warning", value: onOff(input.warnOnCompressed) },
+    {
+      label: "Live drawing collaboration",
+      value: "not supported by Relay's public API",
+    },
     {
       label: "Live cursors",
       value: "not available (Relay's public API has no presence channel)",
@@ -95,15 +102,23 @@ export function diagnosticRows(input: DiagnosticsInput): DiagnosticsRow[] {
       });
     }
   }
-  if (input.registrationError) {
-    rows.push({ label: "Last registration error", value: input.registrationError });
-  }
   return rows;
 }
 
 /** The same rows as plain text, for the clipboard. */
 export function diagnosticsText(rows: readonly DiagnosticsRow[]): string {
   return rows.map((row) => `${row.label}: ${row.value}`).join("\n");
+}
+
+function cleanupText(state: TextViewCleanupState): string {
+  switch (state.status) {
+    case "requested":
+      return "requested (Relay does not confirm whether a row existed or the view detached)";
+    case "unavailable":
+      return "not requested (Relay API unavailable)";
+    case "error":
+      return `failed: ${state.error ?? "unknown error"}`;
+  }
 }
 
 function conversionStatusText(attempt: AutoDecompressSummary): string {

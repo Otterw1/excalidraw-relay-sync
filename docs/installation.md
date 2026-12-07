@@ -2,15 +2,15 @@
 
 Diese Seite beschreibt jede unterstützte Installationsart, die Prüfung nach
 dem ersten Start, Updates und die Deinstallation. Sie gilt für Version
-**0.1.0**.
+**0.1.1** (Arbeitsstand; der öffentliche Release ist noch 0.1.0).
 
 ## 1. Voraussetzungen
 
 | Komponente | Anforderung | Warum |
 |---|---|---|
 | Obsidian | ≥ 1.5.0 für das Plugin; **effektiv ≥ 1.8.7** für den geprüften Stack | `manifest.json` setzt `minAppVersion` auf 1.5.0; das Plugin benutzt `Plugin`, `PluginSettingTab`, `TextFileView`-Nachbarn und `vault.process`. Excalidraw 2.29.4 deklariert 1.8.7, Relay 0.8.12 deklariert 1.6.6. ✅ (`manifest.json`, `src/main.ts`; `minAppVersion` der beiden Companion-Manifeste) |
-| Relay | ≥ 0.8.12 | Erst 0.8.12 veröffentlicht `api.v0.registerTextView`; ältere Versionen haben keine Plugin-API. ✅ (`docs/relay-api-analysis.md`) |
-| Excalidraw | Version mit `ExcalidrawView extends TextFileView`, View-Typ `"excalidraw"` und öffentlichem `isDirty()` sowie `save()` | Ohne `TextFileView` greift Relays Registrierung nicht; ohne `isDirty` schreibt das Plugin nichts; ohne `save()`/`saveWithOutcome()` bleibt eine dirty komprimierte Ansicht unverändert. ✅ (`docs/excalidraw-api-analysis.md`, `src/excalidraw/ExcalidrawAdapter.ts`) |
+| Relay | ≥ 0.8.12 für die Plugin-API (Relay-Nutzer, Altregistrierungs-Cleanup) | Erst 0.8.12 veröffentlicht `api.v0`; der Datei-Sync selbst ist älter. Ohne API läuft der Sync weiter, aber die Diagnose kann den Relay-Nutzer nicht lesen und die Altregistrierung nicht prüfen. ✅ (`docs/relay-api-analysis.md`) |
+| Excalidraw | Version mit `ExcalidrawView extends TextFileView`, View-Typ `"excalidraw"` und öffentlichem `isDirty()` sowie `save()` | Das Plugin findet offene Views über den View-Typ; ohne `isDirty` schreibt es nichts; ohne `save()`/`saveWithOutcome()` bleibt eine dirty komprimierte Ansicht unverändert. ✅ (`docs/excalidraw-api-analysis.md`, `src/excalidraw/ExcalidrawAdapter.ts`) |
 | Relay-Vault | ein geteilter Ordner und ein Relay-Konto | Relay entscheidet, welche Dateien geteilt werden; das Plugin kann das nicht abfragen. ⛔ (`docs/relay-api-analysis.md` §5) |
 
 Das Plugin selbst öffnet **keine** Netzwerkverbindung und braucht kein Konto.
@@ -22,7 +22,7 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Art | Geeignet für | Automatische Updates | Hinweis |
 |---|---|---|---|
 | Community-Verzeichnis | alle Anwender | ja, über Obsidian | erst nach der Einreichung |
-| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.0 und Assets vorhanden; Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
+| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.0 vorhanden, aber **für offene Zeichnungen fehlerhaft**; 0.1.1 noch nicht veröffentlicht. Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
 | Manuell | Offline-Installation, eigene Builds, Mobile | nein | drei Dateien, kein Netzzugriff |
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
@@ -43,7 +43,7 @@ und optional `styles.css`. Für dieses Plugin:
 
 ```text
 <vault>/.obsidian/plugins/excalidraw-relay-sync/
-├── main.js         42.066 Bytes (Version 0.1.0, minifiziert)
+├── main.js         minifiziert, aus src/main.ts gebaut
 ├── manifest.json
 └── styles.css
 ```
@@ -111,9 +111,12 @@ Ablauf:
 5. Updates über BRATs Befehl zum Prüfen auf Aktualisierungen.
 
 Das Repository und das Release 0.1.0 sind öffentlich, die drei Assets liegen
-am Release. Dass BRAT daraus installiert, ist hier **nicht geprüft** 🟡;
-belegt ist nur, dass die von BRAT verlangten Voraussetzungen erfüllt sind. Die
-Einrichtung für spätere Versionen steht in [Veröffentlichung](publishing.md).
+am Release. **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte nicht
+neu installiert werden; 0.1.1 ist vorbereitet, aber noch nicht veröffentlicht.
+Bis dahin die `main.js` aus diesem Arbeitsstand manuell installieren (§3). Dass
+BRAT aus dem Repository installiert, ist hier **nicht geprüft** 🟡; belegt ist
+nur, dass die von BRAT verlangten Voraussetzungen erfüllt sind. Die Einrichtung
+für spätere Versionen steht in [Veröffentlichung](publishing.md).
 
 ## 5. Prüfung nach dem ersten Start
 
@@ -126,15 +129,14 @@ Die Statusleiste zeigt zunächst einen der Zustände aus
 |---|---|
 | `Relay sync: no Excalidraw` | Excalidraw ist nicht installiert oder nicht geladen |
 | `Relay sync: no Relay` | Relay ist nicht installiert oder nicht geladen |
-| `Relay sync: Relay not ready` | Relay ist da, hat aber `api` noch nicht veröffentlicht |
-| `Relay sync: unsupported Relay` | `registerTextView` fehlt; Relay ist zu alt |
-| `Relay sync: error` | Relay hat die Registrierung abgelehnt; Tooltip nennt den Fehler |
-| `Relay sync: off` | Live Sync ist in den Plugin-Einstellungen aus |
-| `Relay sync: ready` | alles bereit; die nächste geöffnete Zeichnung wird übergeben |
+| `Relay sync: Relay not ready` | Relay ist da, hat aber `api` noch nicht veröffentlicht; der Datei-Sync läuft trotzdem |
+| `Relay sync: Relay API incomplete` | Relay-API ist unvollständig; Entfernung der Altregistrierung nicht anfragbar |
+| `Relay sync: decompress off` | Auto-decompress ist in den Plugin-Einstellungen aus |
+| `Relay sync: ready` | alles bereit; die nächste geöffnete Zeichnung wird als Dateitext synchronisiert |
 | `Relay sync: compressed` | die fokussierte Zeichnung ist noch `compressed-json` |
-| `Relay sync: pending` | die Registrierung ist noch nicht bestätigt |
-| `Relay · <Name>` | Registrierung aktiv, Relay-Nutzer bekannt |
-| `Relay · live` | Registrierung aktiv, Nutzername nicht lesbar |
+| `Relay sync: unreadable` | die fokussierte Datei enthält keine lesbare Excalidraw-Szene |
+| `Relay · <Name>` | mergebare Zeichnung fokussiert, Relay-Nutzer bekannt |
+| `Relay · text` | mergebare Zeichnung fokussiert, Nutzername nicht lesbar |
 
 Ein Klick auf die Anzeige öffnet das Diagnosefenster. ✅
 (`src/ui/StatusBar.ts`, `src/main.ts`)
@@ -146,18 +148,19 @@ Ribbon-Leiste. Bei fokussierter Zeichnung erscheinen zusätzlich die
 Zeichnungszeilen. Eine gesunde Installation zeigt sinngemäß:
 
 ```text
-Plugin version: 0.1.0
+Plugin version: 0.1.1
 Relay installed: yes
 Relay API: available
 Relay API methods: getUsers, getCurrentUser, registerTextView, unregisterTextView
+Sync mode: file text after each save (no live view registration)
 Relay user: <Name> (<ID>)
 Excalidraw installed: yes
 Excalidraw version: <Version>
-View registration: active
-Live sync: on
+Legacy view registration: requested (Relay does not confirm whether a row existed or the view detached)
 Auto-decompress drawings: on
 Excalidraw JSON compression: off
 Compressed-drawing warning: on
+Live drawing collaboration: not supported by Relay's public API
 Live cursors: not available (Relay's public API has no presence channel)
 Focused drawing: <Pfad>
 Drawing storage: json
@@ -178,16 +181,18 @@ Save leer sein kann. ✅ (`src/main.ts`, `docs/excalidraw-api-analysis.md` §1)
 
 ### 5.3 Wenn die Zeilen fehlen
 
-Das Diagnosefenster des aktuellen Builds gibt immer `Auto-decompress
-drawings`, `Excalidraw JSON compression` und `Live cursors` aus. Fehlen diese
-Zeilen, läuft eine ältere `main.js`. Das ältere Plugin konnte eine komprimierte
+Das Diagnosefenster des aktuellen Builds gibt immer `Sync mode`,
+`Legacy view registration`, `Auto-decompress drawings`,
+`Excalidraw JSON compression` und `Live cursors` aus. Fehlen diese Zeilen,
+läuft eine ältere `main.js`. Das ältere Plugin konnte eine komprimierte
 Zeichnung dauerhaft überspringen, weil Excalidraw sie beim Öffnen dirty
 markiert. ✅ (`src/status/Diagnostics.ts`; `ExcalidrawView.loadDrawing` in
 Excalidraw 2.29.4)
 
 Dann:
 
-1. `main.js` gegen die aktuelle Datei austauschen (42.066 Bytes bei 0.1.0).
+1. `main.js` gegen die aktuelle Datei austauschen (Größe steht im Release bzw.
+   nach `npm run build` in der Konsole).
 2. Obsidian neu laden.
 3. **Auto-decompress drawings** einmal aus- und wieder einschalten, damit der
    Sitzungszustand geleert wird. ✅ (`src/main.ts`, `updateSettings`)
@@ -213,10 +218,11 @@ bis die App neu geladen wurde.
 ## 7. Deinstallation
 
 1. Plugin zuerst in **Einstellungen → Community-Plugins** deaktivieren.
-   Dabei ruft `onunload` `unregisterTextView` auf, sofern Relay gerade
-   erreichbar ist. ✅ (`src/main.ts`, `src/relay/RelayTextViewRegistration.ts`)
+   Dabei fragt `onunload` erneut die Entfernung der Altregistrierung an, sofern
+   Relay gerade erreichbar ist. ✅ (`src/main.ts`,
+   `src/relay/RelayTextViewCleanup.ts`)
 2. Den Ordner `.obsidian/plugins/excalidraw-relay-sync/` löschen.
-3. Optional `data.json` mitlöschen; sie enthält nur die fünf booleschen
+3. Optional `data.json` mitlöschen; sie enthält nur die vier booleschen
    Einstellungen. ✅ (`src/settings/Settings.ts`)
 
 Zeichnungen werden dabei nicht verändert. Das Plugin hält keine Kopien und
@@ -225,11 +231,12 @@ keine eigene Persistenz. ✅
 Zwei Einschränkungen:
 
 - Ist Relay beim Deaktivieren entladen oder nicht installiert, kann
-  `unregisterTextView` nicht aufgerufen werden. Relay entfernt zwar Einträge,
-  deren View-Typ nicht mehr auflöst; `excalidraw` löst aber weiterhin auf.
-  Der Eintrag kann in Relays Einstellungen bleiben und nach einem
-  Relay-Neustart Zeichnungen weiter teilen, obwohl dieses Plugin aus ist.
-  ❓ ([Offene Fragen](open-questions.md) Nr. 13)
+  `unregisterTextView` nicht aufgerufen werden. Relays Eintrag bleibt dann in
+  seinen Einstellungen. Beim nächsten **Aktivieren** des Plugins mit laufendem
+  Relay wird er erneut angefragt; ein deaktiviertes Plugin startet nicht. Bis
+  dahin kann Relay die Zeichnung als aktiven Text-View anhängen
+  und ihren Datei-Sync aussetzen. Deshalb das Plugin nach einem Update einmal
+  mit laufendem Relay aktivieren. 🟡 ([Offene Fragen](open-questions.md) Nr. 13)
 - Excalidraws Kompression wird beim Deaktivieren **nicht** automatisch wieder
   eingeschaltet. Das ist Absicht: Der aktuelle Wert kann von dir stammen, und
   ein Wiedereinschalten würde die Datei beim nächsten Save wieder
@@ -242,13 +249,13 @@ Zwei Einschränkungen:
 | Symptom | Ursache | Lösung |
 |---|---|---|
 | Plugin erscheint nicht in „Installierte Plugins“ | Ordner fehlt, Dateien liegen eine Ebene zu tief, `manifest.json` ist ungültig | Ordnerstruktur prüfen: drei Dateien direkt in `.obsidian/plugins/excalidraw-relay-sync/`; JSON mit einem Editor validieren; Obsidian neu laden |
-| „Failed to load plugin“ | `main.js` fehlt, ist leer oder abgeschnitten | Datei erneut kopieren; Größe prüfen (42.066 Bytes bei 0.1.0); Entwicklerkonsole auf den genauen Fehler prüfen |
+| „Failed to load plugin“ | `main.js` fehlt, ist leer oder abgeschnitten | Datei erneut kopieren; Größe muss deutlich über 0 liegen; Entwicklerkonsole auf den genauen Fehler prüfen |
 | „requires a newer version of Obsidian“ | `minAppVersion` ist höher als die App-Version | Obsidian aktualisieren; das Plugin verlangt 1.5.0, der geprüfte Relay-/Excalidraw-Stack effektiv 1.8.7 |
 | Einstellungen-Tab fehlt | Plugin ist nicht aktiviert oder Obsidian läuft im eingeschränkten Modus | eingeschränkten Modus ausschalten, Plugin aktivieren |
 | Status `Relay sync: no Relay` | Relay nicht installiert, deaktiviert oder noch nicht geladen | Relay installieren/aktivieren; Obsidian neu laden; Relay einmal öffnen |
-| Status `Relay sync: unsupported Relay` | Relay < 0.8.12 oder API unvollständig | Relay auf ≥ 0.8.12 aktualisieren |
+| Status `Relay sync: Relay API incomplete` | Relay < 0.8.12 oder API unvollständig | Relay auf ≥ 0.8.12 aktualisieren; der Datei-Sync läuft weiter |
 | Status `Relay sync: no Excalidraw` | Excalidraw fehlt oder ist deaktiviert | Excalidraw installieren/aktivieren |
-| Status `Relay sync: error` | `registerTextView` hat geworfen | Tooltip und Diagnosezeile `Last registration error` lesen; Relay neu laden |
+| `Legacy view registration: failed` | `unregisterTextView` hat geworfen | Relay neu laden; Diagnose erneut öffnen |
 | Status `Relay sync: compressed` trotz Auto-Decompress | siehe [Benutzerhandbuch, Fehlerbilder](user-guide.md#8-fehlerbilder) | Grund in `Auto-decompress last attempt` lesen |
 | Plugin funktioniert nach Update nicht | alte `main.js` oder alter Manifest-Cache | Datei ersetzen, Obsidian vollständig neu starten |
 | Mobile: Plugin nicht sichtbar | manueller Kopiervorgang im App-Sandbox nicht möglich | BRAT nutzen (Community-Verzeichnis erst nach der Einreichung); manuelle Mobile-Installation ist nicht getestet ❓ |
@@ -263,8 +270,8 @@ Zwei Einschränkungen:
 | Zeichnungsdatei lesen (`vault.cachedRead` / `vault.read`) | Statusprüfung, Dekompression, Diagnose | `src/main.ts` |
 | Zeichnungsdatei schreiben (`vault.process`) | nur Auto-Decompress einer **sauberen** Ansicht, mit Text-Gleichheits-Guard | `src/excalidraw/AutoDecompress.ts` |
 | `ExcalidrawView.save(true, true)` aufrufen | nur bei genau einer **dirty** komprimierten Ansicht; Excalidraw schreibt selbst | `src/excalidraw/ExcalidrawAdapter.ts`, `AutoDecompress.ts` |
-| `ExcalidrawPlugin.settings.compress` im Speicher setzen | solange Auto-Decompress und Live Sync aktiv sind | `src/excalidraw/CompressionPolicy.ts` |
+| `ExcalidrawPlugin.settings.compress` im Speicher setzen | solange Auto-Decompress an ist und Relay installiert ist | `src/excalidraw/CompressionPolicy.ts` |
 
 Kein Netzwerk, kein Polling-Timer, kein Dateisystem-Watcher, kein
 Monkey-Patch. Der einzige Timer ist der 120-ms-Debounce in `scheduleRefresh`,
-der keine Abfrage ausführt. ✅ (`src/main.ts`, `src/relay/RelayTextViewRegistration.ts`)
+der keine Abfrage ausführt. ✅ (`src/main.ts`, `src/relay/RelayTextViewCleanup.ts`)

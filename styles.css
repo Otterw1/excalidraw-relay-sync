@@ -10,9 +10,6 @@
   color: var(--text-warning);
 }
 
-.excalidraw-relay-sync-status.is-error {
-  color: var(--text-error);
-}
 
 .excalidraw-relay-sync-status.is-unavailable,
 .excalidraw-relay-sync-status.is-inactive {

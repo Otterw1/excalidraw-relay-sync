@@ -16,30 +16,18 @@ export class RelaySyncSettingTab extends PluginSettingTab {
 
     containerEl.createEl("h2", { text: "Excalidraw Relay Sync" });
     containerEl.createEl("p", {
-      text: "Relay drives live collaboration, not this plugin. Enabling live sync registers the Excalidraw view type with Relay, which then shares the drawing file's text between collaborators.",
+      text: "Relay syncs a shared drawing the same way it syncs a note: as the drawing file's text. It cannot drive an open Excalidraw canvas live. An Excalidraw autosave bypasses the text-view save hook Relay uses, and Excalidraw ignores Relay's remote text for a file that is already open. This plugin therefore does not register the Excalidraw view type; it keeps drawings in a text form Relay can merge and asks Relay to remove the view registration left by version 0.1.0.",
       cls: "setting-item-description",
     });
     containerEl.createEl("p", {
-      text: "Live cursors are not available: Relay's public plugin API exposes no presence, pointer or selection channel. This plugin can synchronize the drawing file's text, not the canvas pointers.",
+      text: "What you get: after Excalidraw saves, Relay merges the file text between devices, and the other device applies the changed elements when the new text reaches its disk. What you do not get: element-level CRDT merging, live co-editing while both drawings are open, or cursors. Relay's public plugin API exposes neither a structured drawing document nor a presence channel.",
       cls: "setting-item-description",
     });
-
-    new Setting(containerEl)
-      .setName("Live sync")
-      .setDesc(
-        "Hand Excalidraw drawings to Relay. Requires Relay 0.8.12 or later. Drawings keep working normally when this is off.",
-      )
-      .addToggle((toggle) =>
-        toggle.setValue(this.plugin.settings.liveSync).onChange(async (value) => {
-          await this.plugin.updateSettings({ liveSync: value });
-          this.display();
-        }),
-      );
 
     new Setting(containerEl)
       .setName("Auto-decompress drawings")
       .setDesc(
-        "Convert a compressed Excalidraw scene to plain JSON when Relay is syncing it, so Relay can merge it as text. This applies to every open drawing while live sync is on, not only the focused one: Relay attaches open views and its public API does not say which folders are shared. A clean drawing is rewritten by the plugin. If exactly one view of a compressed drawing has unsaved changes, the plugin asks Excalidraw to save that view, so the edits are kept and the file becomes plain JSON; if several views are dirty, the file is left alone. While Auto-decompress and Live Sync are on, the plugin keeps Excalidraw's \"Compress Excalidraw JSON in Markdown\" setting off in memory for the session and re-checks it, because Excalidraw's autosave would otherwise compress a drawing again on a background view. The plugin never saves that setting; turn Auto-decompress off to stop the override. Turning it off leaves compression off for the rest of the session so a later save cannot silently compress the file again; enable it in Excalidraw's settings if you want it back. Excalidraw may save its live settings object if you change its settings during the session.",
+        "Convert a compressed Excalidraw scene to plain JSON whenever Relay is installed, so Relay can merge the file as text. This applies to every open drawing, not only the focused one: Relay's public API does not say which folders are shared. A clean drawing is rewritten by the plugin. If exactly one view of a compressed drawing has unsaved changes, the plugin asks Excalidraw to save that view, so the edits are kept and the file becomes plain JSON; if several views are dirty, the file is left alone. While this is on, the plugin keeps Excalidraw's \"Compress Excalidraw JSON in Markdown\" setting off in memory and re-checks it, because Excalidraw's autosave would otherwise compress a drawing again. The plugin never saves that setting; turn Auto-decompress off to stop the override. Turning it off leaves compression off for the rest of the session so a later save cannot silently compress the file again; enable it in Excalidraw's settings if you want it back. Excalidraw may save its live settings object if you change its settings during the session.",
       )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.autoDecompress).onChange(async (value) => {

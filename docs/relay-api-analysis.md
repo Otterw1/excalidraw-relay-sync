@@ -2,7 +2,8 @@
 
 Grundlage: `relay-plugin-api.d.ts` im Relay-Repository (die Datei, die Relay
 selbst als Vertrag für Konsumenten bezeichnet), `src/PublicAPI.ts` und
-`src/TextViewRegistry.ts`. Die Kopie in `src/relay/relay-plugin-api.d.ts`
+`src/TextViewRegistry.ts`. Geprüft gegen Relay **0.8.12** (Tag `22c2aa8`) und
+`main` (Commit `4ac4c16`). Die Kopie in `src/relay/relay-plugin-api.d.ts`
 dieses Projekts ist unverändert übernommen.
 
 ## 1. Der vollständige öffentliche Umfang
@@ -44,16 +45,15 @@ Zusätzlich drei Workspace-Events (`relay-plugin-api.d.ts`): ✅
 - `detach()` setzt `attached = false`, beendet die Abonnements und setzt
   `registry`/`refreshLiveViews` auf `null`. ✅
 - Jeder Aufruf über ein **festgehaltenes** API-Objekt nach dem Entladen wirft
-  `API_UNLOADED_ERROR` („Relay plugin unloaded; resolve … after the next
-  system3-relay:api-ready signal“). ✅
+  `API_UNLOADED_ERROR`. ✅
 
 Daraus folgen zwei harte Regeln, die dieses Plugin einhält:
 
 1. Das API-Objekt wird **nie gecacht**, sondern bei jedem Zugriff neu über
    `app.plugins.plugins["system3-relay"]?.api` aufgelöst
    (`RelayConnector.resolve()`).
-2. `system3-relay:api-ready` ist das einzige Signal, nach dem erneut registriert
-   werden darf (`RelayConnector.start()`).
+2. `system3-relay:api-ready` ist das einzige Signal, nach dem erneut auf die
+   API zugegriffen werden darf (`RelayConnector.start()`).
 
 ## 3. Versionierung
 
@@ -66,9 +66,10 @@ Daraus folgen zwei harte Regeln, die dieses Plugin einhält:
 
 **Konsequenz:** Eine „API-Versionsprüfung“ im Sinne der Aufgabenstellung ist
 nicht möglich. Was bleibt, ist eine **strukturelle Fähigkeitsprüfung** zur
-Laufzeit: Existiert `api.v0`? Sind die vier Methoden Funktionen?
-(`RelayCompatibility.inspectRelayPlugin()`). Das ist ehrlicher als eine
-Versionsnummer zu prüfen, die es nicht gibt.
+Laufzeit: Existiert `api.v0` und ist `unregisterTextView` eine Funktion?
+`getCurrentUser` ist optional (Diagnose); `getUsers` und `registerTextView`
+werden angezeigt, aber nicht verlangt.
+(`RelayCompatibility.inspectRelayPlugin()`).
 
 ## 4. `registerTextView` im Detail
 
@@ -84,7 +85,39 @@ Versionsnummer zu prüfen, die es nicht gibt.
 | Granularität | **pro View-Typ**, nicht pro Datei | ✅ `has(viewType)` |
 | Ausnahme | View-Typ `"canvas"` wird immer übersprungen | ✅ `iterateTextFileViews` |
 
-`unregisterTextView` ist das Gegenstück und entfernt die persistierte Zeile. ✅
+`unregisterTextView` ist das Gegenstück und entfernt die persistierte Zeile;
+anders als `registerTextView` ist es `void`, persistiert asynchron und schluckt
+Persistenzfehler. ✅ (`src/PublicAPI.ts`, `src/TextViewRegistry.ts`)
+
+### 4.1 Warum dieses Plugin `registerTextView` nicht mehr aufruft
+
+Die Methode ist real und für Markdown/Kanban nützlich. Für einen
+Excalidraw-View ist sie wirkungslos, weil drei unabhängige Stellen
+zusammenkommen:
+
+1. **Lokale Saves** erreichen Relays `requestSave`-Patch nicht. Excalidraws
+   Autosave ruft `ExcalidrawView.save()` auf, nicht
+   `TextFileView.requestSave()`. ✅ (Excalidraw 2.29.4,
+   `src/view/ExcalidrawView.ts` Zeile 639,
+   `src/view/managers/ViewSaveCoordinator.ts` Zeile 533)
+2. **Remote-Text** wird von `ExcalidrawView.setViewData` ignoriert, wenn die
+   Datei bereits geladen ist. ✅ (Excalidraw 2.29.4,
+   `src/view/ExcalidrawView.ts` Zeile 3108)
+3. **Platten-Ingest** wird im Zustand `active.tracking` nur als Metadaten
+   vermerkt (`storeDiskMetadataOnly`), und genau diesen Zustand erzeugt ein
+   registrierter Text-View. ✅ (Relay 0.8.12,
+   `src/merge-hsm/machine-definition.ts`, `'active.tracking'`)
+
+Die Registrierung ist deshalb nicht nur nutzlos: Sie verhindert, dass Relays
+normaler Idle-Datei-Sync die Saves der offenen Zeichnung übernimmt. Details:
+[`relay-excalidraw-limits.md`](relay-excalidraw-limits.md).
+
+Dieses Plugin ruft `registerTextView` **nie** auf. Es ruft
+`unregisterTextView("excalidraw-relay-sync", "excalidraw")` idempotent auf, um
+die Entfernung der Zeile anzufragen, die Version 0.1.0 persistiert hat. Relay
+bestätigt nur den Aufruf, nicht das Ergebnis. Ohne aktive Registrierung bleibt
+das Relay-Dokument idle und verarbeitet `DISK_CHANGED` normal. ✅
+(`src/relay/RelayTextViewCleanup.ts`)
 
 ## 5. Was die API ausdrücklich **nicht** bietet
 
@@ -94,12 +127,11 @@ Alles Folgende ist im öffentlichen Vertrag nicht vorhanden. ⛔
 - Registrierung eines **strukturierten** Dokumenttyps (Elemente, Maps, Reihenfolge).
 - Beobachtung von Dokumentänderungen (nur Nutzeränderungen sind beobachtbar).
 - Senden eigener Updates.
-- Awareness / Presence / Cursor / Selektion. `src/PublicAPI.ts` (`createApi()`)
-  gibt exakt die vier Methoden zurück; `src/AwarenessViewPlugin.ts` und
-  `src/client/provider.ts` benutzen `y-protocols/awareness` intern. ✅
+- Awareness / Presence / Cursor / Selektion.
 - Abfrage, ob eine Datei in einem geteilten Ordner liegt.
 - Abfrage des Verbindungszustands (online/offline/reconnecting).
 - Abfrage von Relays Dokument-/Persistenzschicht.
+- Ein Save-Hook, der nicht an `TextFileView.requestSave` gebunden ist.
 
 Die Relay-Comments-Spezifikation bestätigt diese Grenze indirekt und nennt sie
 als offene Erweiterung: *„A future API should expose operations such as
@@ -132,14 +164,15 @@ Version aussagt. Genau das macht `RelayCompatibility`.
 |---|---|
 | Relay erkennen | ja ✅ |
 | API-Version prüfen | nein; nur Fähigkeitsprüfung ✅ |
-| Eigenes kollaboratives Dokument registrieren | **nein** – nur ein View-Typ, dessen *Dateitext* geteilt wird ⛔ |
+| Eigenes kollaboratives Dokument registrieren | **nur ein View-Typ, dessen Dateitext Relay treiben kann**; für Excalidraw nicht anwendbar ⛔ |
 | Yjs-Dokumente / Shared Types | nein ⛔ |
 | Änderungen abonnieren | nein (nur Nutzer-Events) ⛔ |
-| Änderungen übertragen | indirekt: über Schreibvorgänge in den Dateitext ✅ |
+| Änderungen übertragen | indirekt über den Datei-Sync: Excalidraw speichert, Relay verarbeitet `DISK_CHANGED` im Idle-Zustand ✅ Quelle / 🟡 Laufzeit |
 | Lebensdauer verwalten | ja, über register/unregister + `api-ready` ✅ |
 | Korrekt abmelden | ja, `unregisterTextView` ✅ |
 
-Das entscheidende Ergebnis: **Echtzeit-Kollaboration ist für Excalidraw über die
-öffentliche API möglich – aber auf Dateitext-Ebene, nicht elementweise.** Die
-Folgen und Grenzen stehen in `synchronization-flow.md` und
-`relay-api-requirements.md`.
+Das entscheidende Ergebnis: **Live-Kollaboration für eine offene
+Excalidraw-Zeichnung ist über die öffentliche API nicht möglich.** Möglich ist
+Datei-Text-Sync: Relay übernimmt den Dateitext, wenn die Zeichnung nicht als
+Text-View registriert ist. Die Folgen und Grenzen stehen in
+`synchronization-flow.md` und `relay-excalidraw-limits.md`.

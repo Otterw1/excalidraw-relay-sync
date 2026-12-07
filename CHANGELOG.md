@@ -8,10 +8,88 @@ All notable changes to this project are documented here. The format follows
 
 Nothing yet.
 
+## [0.1.1] - 2026-12-05
+
+Repairs synchronization for everyone who installed 0.1.0. Version 0.1.0
+registered the Excalidraw view type with Relay, which **disabled** Relay's file
+sync for open drawings instead of enabling live collaboration. 0.1.1 requests
+removal of that registration and relies on Relay's normal idle document/file
+sync; Relay does not confirm the result.
+
+### Added
+
+- `RelayTextViewCleanup`: requests removal of the view-type registration left
+  behind by 0.1.0 through Relay's public `api.v0.unregisterTextView`.
+  Idempotent and bounded to two requests per Relay API object; a new API object
+  starts a new pair. The plugin never calls `registerTextView` again. Relay
+  returns `void` and persists asynchronously, so diagnostics say
+  `requested`, not `removed`.
+- Diagnostics rows `Sync mode`, `Legacy view registration` and
+  `Live drawing collaboration`, plus `relayApiStatus`/`relayUserName` in the
+  status state.
+- Status states `Relay sync: Relay API incomplete` and
+  `Relay sync: decompress off`.
+- `docs/relay-excalidraw-limits.md` with the three source-level blockers,
+  upgrade steps and the API this plugin would need for real collaboration.
+
+### Changed
+
+- Synchronization model: Excalidraw saves the file → Obsidian `modify` →
+  Relay ingests the text while its document is idle → Relay writes the remote
+  text to disk → Excalidraw applies the changed elements to the open scene
+  (element-level sync, not a full reload). Documented in README,
+  `docs/architecture-analysis.md`, `docs/synchronization-flow.md` and
+  `docs/user-guide.md`.
+- Diagnostics no longer report a view registration. They report whether removal
+  was requested, was unavailable or failed; Relay confirms only the call, not
+  the row or the detach.
+- The settings tab explains that Relay cannot drive an open drawing live and
+  that merges happen on the file text.
+- `manifest.json`/`package.json` description no longer promises real-time
+  collaboration.
+
+### Fixed
+
+- Open Excalidraw drawings no longer get stuck: Relay's HSM treated
+  `DISK_CHANGED` in `active.tracking` with `storeDiskMetadataOnly`, so the
+  registration had switched off Relay's own file ingest. Without the
+  registration the document stays idle and accepts the saved text.
+- Auto-decompress keeps `settings.compress` off in memory only while
+  Auto-decompress is enabled and Relay is installed; it no longer depends on a
+  removed setting.
+
+### Removed
+
+- `liveSync` setting and its toggle.
+- `RelayTextViewRegistration` and its tests; the capability check now requires
+  only `unregisterTextView` (`getCurrentUser` is optional and used for
+  diagnostics).
+- Registration-related status states (`off`, `pending`, `unsupported`,
+  `error`) and the `Last registration error` diagnostics row.
+
+### Known limitations
+
+- No live drawing: Excalidraw's autosave calls `save()`, not Relay's patched
+  `requestSave()`; `ExcalidrawView.setViewData()` returns early for an already
+  loaded file; Relay's roadmap lists Excalidraw collaboration as uncommitted.
+- Merging is line-based on JSON text. Concurrent edits to the same element or
+  drawing region can lose one side.
+- No presence, cursors or selections.
+- A remote update is applied element by element; only a long-inactive view
+  takes Excalidraw's `full-reload` path. Selection and undo history are not
+  merged.
+- The two-device runtime path is derived from source but has **not** been
+  executed here; see `docs/compatibility.md` §5.
+
 ## [0.1.0] - 2026-12-04
 
 First release. The plugin is an external Obsidian plugin; it has not been
 published in the Obsidian community directory yet.
+
+> **Broken for open drawings.** The live-view registration described below
+> prevented Relay from ingesting the drawing file at all. Do not use 0.1.0;
+> upgrade to 0.1.1, which requests removal of the view registration. The
+> description is kept as the historical record.
 
 ### Added
 
@@ -63,17 +141,20 @@ published in the Obsidian community directory yet.
 - Relay API objects are never cached across a Relay reload; a new
   `system3-relay:api-ready` event re-asserts the registration.
 
-### Known limitations
+### Known limitations (0.1.0)
 
+- The live-view registration does not work and disables file sync for open
+  drawings; fixed in 0.1.1.
 - Relay merges the drawing file as one text document. Concurrent edits to the
   same Excalidraw element can lose one side; this is not an element-level CRDT.
 - Live cursors, remote selections and presence are not available through
   Relay's public API.
-- A remote update reloads the whole scene through `setViewData`; selection and
-  undo history are not merged.
-- The Relay document may adopt the decompressed text only on the next or
-  next-but-one save, because `requestSave` reads `getViewData()` before the
-  native save.
+- 0.1.0 expected a remote update to reload the whole scene through
+  `setViewData`; that call returns early for an already loaded file, so remote
+  changes did not reach the scene. 0.1.1 uses element-level sync instead.
+- 0.1.0 expected decompressed text to be adopted only on a later save because
+  `requestSave` reads `getViewData()`; without the registration Relay ingests
+  the saved file directly, so that delay no longer applies.
 - No live verification was possible in this environment: Obsidian with Relay
   and Excalidraw, two devices, and the Relay server were not available. See
   `README.md` and `docs/compatibility.md` for the exact list of unexecuted

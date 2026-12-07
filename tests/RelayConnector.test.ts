@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { RelayConnector, RelayConnectorHost } from "../src/relay/RelayConnector";
 import type { Api } from "../src/relay/relay-plugin-api";
+import type { RelayApi } from "../src/relay/RelayCompatibility";
 import { Logger } from "../src/utils/Logger";
 
 function createApi(name: string): Api {
@@ -42,12 +43,12 @@ describe("RelayConnector", () => {
     const connector = new RelayConnector(host, new Logger("[test]"));
     const first = createApi("first");
     host.plugin = { api: first };
-    expect(connector.resolve()).toBe(first as unknown as Api);
+    expect(connector.resolve()).toBe(first as unknown as RelayApi);
 
     const second = createApi("second");
     host.plugin = { api: second };
-    expect(connector.resolve()).toBe(second as unknown as Api);
-    expect(connector.resolve()).not.toBe(first as unknown as Api);
+    expect(connector.resolve()).toBe(second as unknown as RelayApi);
+    expect(connector.resolve()).not.toBe(first as unknown as RelayApi);
     connector.dispose();
   });
 
@@ -67,14 +68,14 @@ describe("RelayConnector", () => {
   test("notifies listeners with the newly published api", () => {
     const host = new FakeHost();
     const connector = new RelayConnector(host, new Logger("[test]"));
-    const seen: (Api | null)[] = [];
+    const seen: (RelayApi | null)[] = [];
     connector.start();
     connector.onReady((api) => seen.push(api));
 
     host.plugin = { api: createApi("relay") };
     host.emitReady();
     expect(seen).toHaveLength(1);
-    expect(seen[0]?.v0.getCurrentUser()?.name).toBe("relay");
+    expect(seen[0]?.v0.getCurrentUser?.()?.name).toBe("relay");
     connector.dispose();
   });
 

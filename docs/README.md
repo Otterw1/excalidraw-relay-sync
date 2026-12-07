@@ -1,18 +1,20 @@
 # Dokumentation
 
 Diese Dokumentation beschreibt **Excalidraw Relay Sync** – ein externes
-Obsidian-Plugin, das Excalidraw-Zeichnungen über Relays öffentliche
-Plugin-API zusammenarbeiten lässt. Sie ist nach Leserollen gegliedert und
-nennt zu jeder technischen Aussage die Quelle.
+Obsidian-Plugin, das Excalidraw-Zeichnungen über Relays Datei-Sync als
+mergebaren Text bereitstellt. Sie ist nach Leserollen gegliedert und nennt zu
+jeder technischen Aussage die Quelle.
 
-Stand: **4. Dezember 2026**, Plugin-Version **0.1.0**. Die Oberfläche ist
-englisch, weil Obsidian-Plugins üblicherweise englische Befehle und
-Einstellungen haben; die Dokumentation ist deutsch.
+Stand: **5. Dezember 2026**, Plugin-Version **0.1.1** (Arbeitsstand; der
+öffentliche Release ist noch 0.1.0). Die Oberfläche ist englisch, weil
+Obsidian-Plugins üblicherweise englische Befehle und Einstellungen haben; die
+Dokumentation ist deutsch.
 
 ## Wo anfangen?
 
 | Du willst … | Lies |
 |---|---|
+| verstehen, warum Live-Zeichnen nicht geht | [Relay/Excalidraw-Grenzen](relay-excalidraw-limits.md) |
 | das Plugin installieren und prüfen, ob es läuft | [Installation](installation.md) |
 | verstehen, was im Alltag passiert und was nicht | [Benutzerhandbuch](user-guide.md) |
 | den Code ändern, bauen oder testen | [Entwicklung](development.md) |
@@ -46,6 +48,7 @@ dabei. Die Testmatrix führt
 
 | Datei | Beantwortet | Zielgruppe |
 |---|---|---|
+| [relay-excalidraw-limits.md](relay-excalidraw-limits.md) | die drei Quellcode-Blocker, warum 0.1.0 nicht funktionieren konnte, was stattdessen funktioniert | Entwickler, neugierige Anwender |
 | [installation.md](installation.md) | Voraussetzungen, manuelle Installation, BRAT, Community-Verzeichnis, Updates, Deinstallation, Installationsfehler | Anwender |
 | [user-guide.md](user-guide.md) | Statusanzeige, Befehle, Einstellungen, Abläufe, Fehlerbilder, FAQ, Grenzen | Anwender |
 | [development.md](development.md) | Aufbau, Invarianten, Tests, Build, manuelles Prüfprotokoll, Änderungen | Entwickler |
@@ -54,29 +57,33 @@ dabei. Die Testmatrix führt
 | [relay-api-analysis.md](relay-api-analysis.md) | vollständiger öffentlicher API-Umfang, Lebenszyklus, Grenzen | Entwickler |
 | [excalidraw-api-analysis.md](excalidraw-api-analysis.md) | View, Dateiformat, Elementmodell, Kompressionsverhalten | Entwickler |
 | [data-model.md](data-model.md) | erreichbares vs. benötigtes Datenmodell, Konfliktsemantik | Entwickler |
-| [synchronization-flow.md](synchronization-flow.md) | lokaler Save, Remote-Update, Latenz, Offline, Echo-Unterdrückung | Entwickler |
-| [compatibility.md](compatibility.md) | 13 Szenarien, Degradation, nicht unterstützte Kombinationen, Testmatrix | Anwender, Entwickler |
+| [synchronization-flow.md](synchronization-flow.md) | Datei-Save, Relay-Ingest, Remote-Sync, Latenz, Offline | Entwickler |
+| [compatibility.md](compatibility.md) | Szenarien, Degradation, nicht unterstützte Kombinationen, Testmatrix | Anwender, Entwickler |
 | [open-questions.md](open-questions.md) | offene Punkte mit der Stelle, an der die Antwort zu finden wäre | Entwickler |
 | [relay-api-requirements.md](relay-api-requirements.md) | fehlende Fähigkeit und minimaler `v1`-Vorschlag an Relay | Relay-Maintainer |
 | [alternatives.md](alternatives.md) | Abgrenzung zu `excalidraw-live-sync`, übernommene Ideen | Entwickler |
 
 ## Quellen und Gültigkeit
 
-Die Aussagen über Relay beziehen sich auf Relay **0.8.12** und den Stand des
-`main`-Branches, den dieses Projekt untersucht hat. Die Aussagen über
-Excalidraw beziehen sich auf **2.29.4** und den `master`-Branch von
-`zsviczian/obsidian-excalidraw-plugin`. Die Aussagen über Obsidian beziehen
-sich auf die offizielle Entwicklerdokumentation und die Typdefinitionen aus
-`obsidian` 1.16.0 (Paketbereich ab 1.8.7).
+Die Aussagen über Relay beziehen sich auf Relay **0.8.12** (Tag `22c2aa8`)
+und den Stand des `main`-Branches (Commit `4ac4c16`, Tag 0.8.13). Die Aussagen
+über Excalidraw beziehen sich auf **2.29.4** (Tag `198b85d`). Die Aussagen über
+Obsidian beziehen sich auf die offizielle Entwicklerdokumentation und die
+Typdefinitionen aus `obsidian` 1.16.0 (Paketbereich ab 1.8.7).
 
 Weil alle drei Projekte sich ändern können, ist die Laufzeitprüfung wichtiger
 als die Versionsnummer:
 
-- Relay wird **strukturell** geprüft (`api.v0` und seine vier Methoden), weil
-  es keine API-Versionsnummer gibt. ✅ (`src/relay/RelayCompatibility.ts`)
+- Relay wird **strukturell** geprüft (`api.v0` mit `unregisterTextView`;
+  `getCurrentUser` ist optional, `getUsers`/`registerTextView` werden nur
+  angezeigt), weil es keine API-Versionsnummer gibt. ✅
+  (`src/relay/RelayCompatibility.ts`)
 - Excalidraw wird über den View-Typ und die öffentlichen View-Felder geprüft;
   fehlt `isDirty` oder `save`, wird nicht geschrieben und der Grund im
   Diagnosefenster genannt. ✅ (`src/excalidraw/ExcalidrawAdapter.ts`)
+- Ob die geöffnete Zeichnung wirklich live mit Relay zusammenarbeitet, wird
+  **nicht** behauptet. Die Quellen sagen das Gegenteil; siehe
+  [Relay/Excalidraw-Grenzen](relay-excalidraw-limits.md).
 
 ## Dokumentationsregeln
 
