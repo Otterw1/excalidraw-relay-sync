@@ -1,5 +1,5 @@
 import { mock } from "bun:test";
-import type { App } from "obsidian";
+import type { App, TAbstractFile, TFile, TFolder } from "obsidian";
 import * as Y from "yjs";
 import type {
   ExcalidrawApi,
@@ -7,16 +7,35 @@ import type {
   ExcalidrawUpdateScene,
 } from "../../src/excalidraw/ExcalidrawApi";
 import type { ExcalidrawElementStub } from "../../src/excalidraw/Reconcile";
+import type { LogProvisioningVault } from "../../src/relay/LogProvisioning";
 import type { RelayTransport } from "../../src/relay/RelayTransport";
 import type { Logger } from "../../src/utils/Logger";
+
+export interface FakeNoticeRecord {
+  message: string;
+  timeout: number | undefined;
+}
 
 /**
  * `ExcalidrawBinding` imports `Notice` from "obsidian", but the npm package is
  * type definitions only (`main` is empty). Register a fake before the binding
  * is imported; `loadBindingModule` must be used instead of a static import.
+ * Messages are recorded so provisioning tests can assert what the user sees.
  */
 export class FakeNotice {
-  constructor(_message: string) {}
+  static readonly records: FakeNoticeRecord[] = [];
+
+  constructor(message: string, timeout?: number) {
+    FakeNotice.records.push({ message, timeout });
+  }
+
+  static reset(): void {
+    FakeNotice.records.length = 0;
+  }
+
+  static messages(): string[] {
+    return FakeNotice.records.map((record) => record.message);
+  }
 }
 
 /**
@@ -45,9 +64,41 @@ export class FakeTextFileView {
   async onClose(): Promise<void> {}
 }
 
+/** Stand-in for Obsidian's `TFile`; `instanceof` checks see this class. */
+export class FakeTFile {
+  readonly path: string;
+  readonly name: string;
+
+  constructor(path: string) {
+    this.path = path;
+    const slash = path.lastIndexOf("/");
+    this.name = slash >= 0 ? path.slice(slash + 1) : path;
+  }
+}
+
+export class FakeTFolder {
+  readonly path: string;
+
+  constructor(path: string) {
+    this.path = path;
+  }
+}
+
+/** Obsidian strips outer and duplicate slashes; the fake needs the same. */
+export function normalizePath(path: string): string {
+  const collapsed = path
+    .replaceAll("\\", "/")
+    .replace(/\/+/g, "/")
+    .replace(/^\/+|\/+$/g, "");
+  return collapsed.length > 0 ? collapsed : "/";
+}
+
 mock.module("obsidian", () => ({
   Notice: FakeNotice,
   TextFileView: FakeTextFileView,
+  TFile: FakeTFile,
+  TFolder: FakeTFolder,
+  normalizePath,
 }));
 
 export function loadBindingModule(): Promise<
@@ -60,6 +111,12 @@ export function loadLogViewModule(): Promise<
   typeof import("../../src/relay/RelayLogView")
 > {
   return import("../../src/relay/RelayLogView");
+}
+
+export function loadProvisioningModule(): Promise<
+  typeof import("../../src/relay/LogProvisioning")
+> {
+  return import("../../src/relay/LogProvisioning");
 }
 
 type Listener = (event: Event) => void;
@@ -274,6 +331,86 @@ export class FakeApp {
 
   asApp(): App {
     return this as unknown as App;
+  }
+}
+
+/**
+ * In-memory vault for the provisioning seam. Entries are fake `TFile` and
+ * `TFolder` instances so the plugin's `instanceof` checks behave as they do
+ * against a real vault, and every write is recorded for assertions.
+ */
+export class FakeVault implements LogProvisioningVault {
+  readonly files = new Map<string, FakeTFile>();
+  readonly texts = new Map<string, string>();
+  readonly folders = new Map<string, FakeTFolder>();
+  readonly created: { path: string; data: string }[] = [];
+  readonly createdFolders: string[] = [];
+  readonly unreadable = new Set<string>();
+  /** Called before every lookup, so a test can remove a file mid-flow. */
+  onLookup: ((path: string) => void) | null = null;
+  createError: Error | null = null;
+  folderError: Error | null = null;
+  /** The next `createFolder` creates the folder, then rejects like a race. */
+  folderErrorOnce: Error | null = null;
+
+  addFile(path: string, text: string): FakeTFile {
+    const file = new FakeTFile(path);
+    this.files.set(path, file);
+    this.texts.set(path, text);
+    return file;
+  }
+
+  addFolder(path: string): void {
+    this.folders.set(path, new FakeTFolder(path));
+  }
+
+  removeFile(path: string): void {
+    this.files.delete(path);
+    this.texts.delete(path);
+  }
+
+  getAbstractFileByPath(path: string): TAbstractFile | null {
+    this.onLookup?.(path);
+    const folder = this.folders.get(path);
+    if (folder) return folder as unknown as TFolder;
+    const file = this.files.get(path);
+    return file ? (file as unknown as TFile) : null;
+  }
+
+  cachedRead(file: TFile): Promise<string> {
+    const path = (file as unknown as FakeTFile).path;
+    const text = this.texts.get(path);
+    if (this.unreadable.has(path) || text === undefined) {
+      return Promise.reject(new Error(`cannot read "${path}"`));
+    }
+    return Promise.resolve(text);
+  }
+
+  create(path: string, data: string): Promise<TFile> {
+    if (this.createError) return Promise.reject(this.createError);
+    if (this.files.has(path) || this.folders.has(path)) {
+      return Promise.reject(new Error(`"${path}" already exists`));
+    }
+    this.created.push({ path, data });
+    return Promise.resolve(this.addFile(path, data) as unknown as TFile);
+  }
+
+  createFolder(path: string): Promise<unknown> {
+    if (this.folderError) return Promise.reject(this.folderError);
+    this.createdFolders.push(path);
+    this.addFolder(path);
+    const once = this.folderErrorOnce;
+    if (once) {
+      this.folderErrorOnce = null;
+      return Promise.reject(once);
+    }
+    return Promise.resolve(undefined);
+  }
+
+  getMarkdownFiles(): TFile[] {
+    return [...this.files.entries()]
+      .filter(([path]) => path.endsWith(".md"))
+      .map(([, file]) => file as unknown as TFile);
   }
 }
 

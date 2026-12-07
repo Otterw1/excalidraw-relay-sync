@@ -1,10 +1,4 @@
-import {
-  Notice,
-  Plugin,
-  TFile,
-  TFolder,
-  normalizePath,
-} from "obsidian";
+import { Notice, Plugin, TFile } from "obsidian";
 import { ExcalidrawBinding } from "./excalidraw/ExcalidrawBinding";
 import {
   inspectRelay,
@@ -13,17 +7,7 @@ import {
   resolveRelayApi,
   type RelayApiV0,
 } from "./relay/RelayApi";
-import { LOG_HEADER } from "./relay/RelayLogCodec";
-import { logFileName } from "./relay/LogLocation";
-import {
-  findMovedLog as findMovedLogInVault,
-  type MovedLogResult,
-} from "./relay/LogLookup";
-import {
-  classifyLogText,
-  resolveLogFile,
-  type LogFileKind,
-} from "./relay/LogResolution";
+import { ensureTransportLog } from "./relay/LogProvisioning";
 import {
   RelayLogView,
   RELAY_TRANSPORT_VIEW_TYPE,
@@ -325,142 +309,17 @@ export default class SynqraRelayPlugin extends Plugin {
     }
   }
 
+  /** Resolve or create the log; refusals are explained by the seam. */
   private async ensureLogFile(): Promise<TFile | null> {
-    const path = normalizePath(this.settings.transportLogPath);
-    const existing = this.app.vault.getAbstractFileByPath(path);
-    if (existing instanceof TFolder) {
-      new Notice(`Synqra Relay: "${path}" is a folder, not a file.`);
-      return null;
-    }
-
-    const file = existing instanceof TFile ? existing : null;
-    const kind = file ? await this.classifyLogFile(file) : null;
-    // A valid log is already the answer. Otherwise look for a moved copy: it
-    // may replace a stale header-only file left at the old path, and must be
-    // preferred over appending to a mistyped note.
-    const moved =
-      kind === "log" || kind === "unreadable"
-        ? { path: null, ambiguous: false }
-        : await this.findMovedLog(path);
-    const resolution = resolveLogFile(path, kind, moved);
-
-    if (resolution.action === "use") return file;
-
-    if (resolution.action === "adopt") {
-      const adopted = await this.adoptLog(resolution.path);
-      if (adopted) return adopted;
-      // The candidate disappeared between reading it and opening it. A valid
-      // or empty configured file is still safe; a foreign one is not.
-      if (file && (kind === "log" || kind === "empty")) return file;
-      if (file) {
-        new Notice(
-          `Synqra Relay: could not open the moved log "${resolution.path}".`,
-          8000,
-        );
-        return null;
-      }
-      // No configured file: fall through and create one at the configured path.
-    }
-
-    if (resolution.action === "refuse") {
-      if (resolution.reason === "ambiguous") {
-        new Notice(
-          `Synqra Relay: several files are named "${logFileName(path)}". Set Transport log file to the one to use; no new log was created.`,
-          10000,
-        );
-      } else if (resolution.reason === "unreadable") {
-        new Notice(
-          `Synqra Relay: could not read "${path}". Check its permissions or set another Transport log file.`,
-          10000,
-        );
-      } else {
-        new Notice(
-          `Synqra Relay: "${path}" is not a Synqra Relay log. Set Transport log file to a new Markdown file.`,
-          10000,
-        );
-      }
-      return null;
-    }
-
-    const slash = path.lastIndexOf("/");
-    if (slash > 0) {
-      try {
-        await this.ensureFolder(path.slice(0, slash));
-      } catch (error) {
-        this.logger.error("creating the transport log folder failed", error);
-        new Notice(
-          `Synqra Relay: could not create the folder for "${path}".`,
-        );
-        return null;
-      }
-    }
-
-    try {
-      return await this.app.vault.create(path, `${LOG_HEADER}\n`);
-    } catch (error) {
-      this.logger.error("creating the transport log failed", error);
-      new Notice(`Synqra Relay: could not create "${path}".`);
-      return null;
-    }
-  }
-
-  private async classifyLogFile(file: TFile): Promise<LogFileKind> {
-    try {
-      return classifyLogText(await this.app.vault.cachedRead(file));
-    } catch (error) {
-      this.logger.warn("reading the transport log failed", error);
-      return "unreadable";
-    }
-  }
-
-  /** Switch the setting to a moved log and explain why. */
-  private async adoptLog(foundPath: string): Promise<TFile | null> {
-    const adopted = this.app.vault.getAbstractFileByPath(foundPath);
-    if (!(adopted instanceof TFile)) return null;
-
-    this.settings.transportLogPath = adopted.path;
-    await this.saveSettings();
-    new Notice(
-      `Synqra Relay: found the transport log at "${adopted.path}" after it moved; using it. Keep it inside a folder Relay shares.`,
-      8000,
-    );
-    return adopted;
-  }
-
-  /**
-   * Find a log the user moved elsewhere. The lookup is vault-independent and
-   * tested; this wrapper only supplies Obsidian's vault.
-   */
-  private async findMovedLog(
-    configuredPath: string,
-  ): Promise<MovedLogResult> {
-    return await findMovedLogInVault(configuredPath, {
-      listMarkdownFiles: () => this.app.vault.getMarkdownFiles(),
-      read: async (filePath: string) => {
-        const file = this.app.vault.getAbstractFileByPath(filePath);
-        if (!(file instanceof TFile)) return null;
-        return await this.app.vault.cachedRead(file);
+    return await ensureTransportLog({
+      configuredPath: this.settings.transportLogPath,
+      vault: this.app.vault,
+      logger: this.logger,
+      persistPath: async (path: string) => {
+        this.settings.transportLogPath = path;
+        await this.saveSettings();
       },
     });
-  }
-
-  private async ensureFolder(path: string): Promise<void> {
-    let current = "";
-    for (const part of path.split("/")) {
-      if (part.length === 0) continue;
-      current = current.length > 0 ? `${current}/${part}` : part;
-      const existing = this.app.vault.getAbstractFileByPath(current);
-      if (existing instanceof TFolder) continue;
-      if (existing) {
-        throw new Error(`"${current}" exists and is not a folder`);
-      }
-      try {
-        await this.app.vault.createFolder(current);
-      } catch (error) {
-        const created = this.app.vault.getAbstractFileByPath(current);
-        if (!(created instanceof TFolder)) throw error;
-      }
-    }
   }
 
   private updateStatus(): void {

@@ -9,10 +9,11 @@ collaboration; this plugin does not bind Markdown editors.
 > **Status: 0.1.0, unpublished.** A two-client run reported that live updates
 > work but are slow. This revision removes every avoidable delay on the
 > plugin's side (see **Latency**) and adds a fake-Obsidian harness for the
-> binding's batching and lifetime, but it has not been re-tested on two clients
-> since. The code is typechecked and unit-tested against an in-memory log sink
-> and a fake Obsidian API, not against Relay. Keep testing in a copy of a
-> vault, and use the checklist below before calling a run verified.
+> binding's batching and lifetime and for log provisioning. It has not been
+> re-tested on two clients since. The code is typechecked and unit-tested
+> against an in-memory log sink and a fake Obsidian API, not against Relay.
+> Keep testing in a copy of a vault, and use the checklist below before calling
+> a run verified.
 
 ## Why this shape
 
@@ -490,7 +491,7 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 116 tests cover the log codec, transport batching, full replay and
+The 136 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings
@@ -499,7 +500,9 @@ lookup. The binding suite uses a fake Obsidian module, a virtual window/timer
 clock and a fake Excalidraw API to exercise microtask coalescing, pointer-up
 suppression, keep-bound lifetime and teardown. The view suite uses a fake
 `TextFileView` to prove an unloaded, cleared or switched view cannot save an
-empty log. They still do not cover the real Obsidian view lifecycle or Relay.
+empty log. The provisioning suite drives a fake vault through adopt, refuse and
+create, including a moved log that disappears mid-flow. They still do not cover
+the real Obsidian view lifecycle or Relay.
 
 The fork's tests live in `synqra-relay/tests`. Running `bun test` from the
 parent repository root also discovers them; the parent's documented test count
