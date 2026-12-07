@@ -8,8 +8,9 @@ diagnostics** open.
 1. Create `SynqraSmoke/` and `SynqraSmoke/alt/` in a folder Relay shares.
 2. Set **Settings → Synqra Relay → Transport log file** to
    `SynqraSmoke/synqra-relay-log.md`.
-3. Run **Synqra Relay: Open transport view**; leave it open.
-4. Open an `.excalidraw.md` drawing and draw a rectangle. Wait for `Data lines`
+3. Turn **Clear log when no drawing is open** off.
+4. Run **Synqra Relay: Open transport view**; leave it open.
+5. Open an `.excalidraw.md` drawing and draw a rectangle. Wait for `Data lines`
    to rise.
 
 ## 1. Path picker switches the open view
@@ -49,6 +50,7 @@ diagnostics** open.
 | Field | Setup | Path switch | Clear log | Auto-clear |
 |---|---|---|---|---|
 | `Log file` | | | | |
+| `Log loaded` | | | | |
 | `Data lines` | | | | |
 | `Drawings in log` | | | | |
 | `Applied updates` | | | | |

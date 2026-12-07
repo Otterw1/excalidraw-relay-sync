@@ -531,7 +531,7 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 163 tests cover the log codec, transport batching, full replay and
+The 166 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings

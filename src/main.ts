@@ -193,10 +193,18 @@ export default class SynqraRelayPlugin extends Plugin {
     }
 
     const stats = this.transport.stats();
-    if (!stats.sinkOpen || !stats.loaded) {
+    if (!stats.sinkOpen) {
       if (manual) {
         new Notice(
           "Synqra Relay: open the transport view before clearing the log.",
+        );
+      }
+      return "unavailable";
+    }
+    if (!stats.loaded) {
+      if (manual) {
+        new Notice(
+          "Synqra Relay: the transport view is still loading; try again in a moment.",
         );
       }
       return "unavailable";

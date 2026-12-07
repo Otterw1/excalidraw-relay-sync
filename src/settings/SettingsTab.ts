@@ -7,8 +7,8 @@ import {
   type App,
 } from "obsidian";
 import type SynqraRelayPlugin from "../main";
-import { logFileName } from "../relay/LogLocation";
 import { folderQuery } from "./folderQuery";
+import { folderSelectionPath } from "./folderSelection";
 import { DEFAULT_SETTINGS, normalizeLogPath } from "./Settings";
 
 /** Pick a folder; the current log file name is kept inside it. */
@@ -95,14 +95,11 @@ export class SettingsTab extends PluginSettingTab {
           this.app,
           text.inputEl,
           (folder) => {
-            const current = normalizeLogPath(
-              this.draftLogPath ?? this.plugin.settings.transportLogPath,
+            this.draftLogPath = folderSelectionPath(
+              folder.path,
+              this.draftLogPath,
+              this.plugin.settings.transportLogPath,
             );
-            const name = logFileName(current) || DEFAULT_SETTINGS.transportLogPath;
-            this.draftLogPath =
-              folder.path === "/" || folder.path.length === 0
-                ? name
-                : `${folder.path}/${name}`;
             text.setValue(this.draftLogPath);
             this.commitLogPath(text);
           },
