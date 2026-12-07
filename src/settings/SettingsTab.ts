@@ -91,8 +91,9 @@ export class SettingsTab extends PluginSettingTab {
           this.app,
           text.inputEl,
           (folder) => {
-            const current =
-              this.draftLogPath ?? this.plugin.settings.transportLogPath;
+            const current = normalizeLogPath(
+              this.draftLogPath ?? this.plugin.settings.transportLogPath,
+            );
             const name = logFileName(current) || DEFAULT_SETTINGS.transportLogPath;
             this.draftLogPath =
               folder.path === "/" || folder.path.length === 0
@@ -139,7 +140,7 @@ export class SettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Clear log when no drawing is open")
       .setDesc(
-        "Runs the compaction a few seconds after the last Excalidraw pane on this device closes, and when Obsidian starts with the transport view open and no drawing open. Skipped while a line is unconfirmed or the transport view is closed.",
+        "Runs the compaction a few seconds after the last Excalidraw pane on this device closes, but only after a drawing has been opened in this session. This avoids rewriting the log before Relay has merged it at startup. Skipped while a line is unconfirmed or the transport view is closed.",
       )
       .addToggle((toggle) =>
         toggle

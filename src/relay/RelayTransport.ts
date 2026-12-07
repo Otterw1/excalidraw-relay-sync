@@ -23,6 +23,12 @@ export interface TransportSink {
   text(): string;
 }
 
+export type CompactionOutcome =
+  | "compacted"
+  | "already-compact"
+  | "busy"
+  | "unavailable";
+
 export interface TransportStats {
   docs: number;
   pending: number;
@@ -118,25 +124,25 @@ export class RelayTransport {
    * log already equals the compacted text. The documents themselves are not
    * touched, so appends continue from their current state.
    */
-  compact(): boolean {
+  compact(): CompactionOutcome {
     const sink = this.sink;
-    if (this.destroyed || !sink || !this.loaded) return false;
-    if (this.pending.size > 0 || this.outbox.length > 0) return false;
-    if (this.unconfirmed.size > 0) return false;
+    if (this.destroyed || !sink || !this.loaded) return "unavailable";
+    if (this.pending.size > 0 || this.outbox.length > 0) return "busy";
+    if (this.unconfirmed.size > 0) return "busy";
 
     const compacted = buildCompactedLog(this.documents());
-    if (compacted.text === sink.text()) return false;
+    if (compacted.text === sink.text()) return "already-compact";
 
-    if (!sink.replace(compacted.text)) return false;
+    if (!sink.replace(compacted.text)) return "unavailable";
     this.lastText = compacted.text;
-    this.lineCount = compacted.records;
+    this.lineCount = compacted.records.length;
     this.skipped = 0;
     this.corrupt.clear();
 
     // The snapshot lines are our own state. Mark them seen so Relay's echo
     // does not count them as remote updates applied from the log.
     this.seen.clear();
-    for (const record of parseLog(compacted.text).records) {
+    for (const record of compacted.records) {
       let seen = this.seen.get(record.docId);
       if (!seen) {
         seen = new Set<string>();
@@ -144,7 +150,7 @@ export class RelayTransport {
       }
       seen.add(record.key);
     }
-    return true;
+    return "compacted";
   }
 
   getDoc(path: string): DocHandle {

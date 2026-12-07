@@ -1,5 +1,10 @@
 import * as Y from "yjs";
-import { LOG_HEADER, encodeLine, parseLog } from "./RelayLogCodec";
+import {
+  LOG_HEADER,
+  encodeLine,
+  encodeUpdate,
+  type LogRecord,
+} from "./RelayLogCodec";
 
 export interface CompactableDoc {
   /** Vault path encoded into the log line. */
@@ -11,8 +16,8 @@ export interface CompactedLog {
   text: string;
   /** Number of documents that contributed a full-state line. */
   docs: number;
-  /** Number of log records in `text` (one per non-empty document). */
-  records: number;
+  /** Records in `text`, already parsed so callers need not walk it again. */
+  records: LogRecord[];
 }
 
 /**
@@ -33,15 +38,15 @@ export function buildCompactedLog(
   docs: readonly CompactableDoc[],
 ): CompactedLog {
   const lines = [LOG_HEADER];
-  let documents = 0;
+  const records: LogRecord[] = [];
 
   for (const { docId, doc } of docs) {
     const update = Y.encodeStateAsUpdate(doc);
     if (update.length <= EMPTY_UPDATE_BYTES) continue;
     lines.push(encodeLine(docId, update));
-    documents += 1;
+    records.push({ docId, update, key: encodeUpdate(update) });
   }
 
   const text = `${lines.join("\n")}\n`;
-  return { text, docs: documents, records: parseLog(text).records.length };
+  return { text, docs: records.length, records };
 }

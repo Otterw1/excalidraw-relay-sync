@@ -221,7 +221,7 @@ describe("compaction", () => {
     transport.ingest(sink.content, false);
     expect(transport.stats().lines).toBe(1);
 
-    expect(transport.compact()).toBe(true);
+    expect(transport.compact()).toBe("compacted");
     expect(sink.content.startsWith(LOG_HEADER)).toBe(true);
     expect(parseLog(sink.content).records).toHaveLength(1);
     expect(transport.stats().lines).toBe(1);
@@ -240,9 +240,9 @@ describe("compaction", () => {
     transport.flushNow();
     transport.ingest(sink.content, false);
 
-    expect(transport.compact()).toBe(true);
+    expect(transport.compact()).toBe("compacted");
     const compacted = sink.content;
-    expect(transport.compact()).toBe(false);
+    expect(transport.compact()).toBe("already-compact");
     expect(sink.content).toBe(compacted);
   });
 
@@ -251,7 +251,7 @@ describe("compaction", () => {
     transport.getDoc("echo.md").doc.getText("content").insert(0, "x");
     transport.flushNow();
     transport.ingest(sink.content, false);
-    expect(transport.compact()).toBe(true);
+    expect(transport.compact()).toBe("compacted");
     const applied = transport.stats().applied;
 
     transport.ingest(sink.content, false);
@@ -270,7 +270,7 @@ describe("compaction", () => {
     transport.getDoc("busy.md").doc.getText("content").insert(0, "x");
     transport.flushNow();
 
-    expect(transport.compact()).toBe(false);
+    expect(transport.compact()).toBe("busy");
     transport.destroy();
   });
 });

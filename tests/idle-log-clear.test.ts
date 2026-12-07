@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   IdleLogClear,
   type IdleClearTimer,
+  type LogClearOutcome,
+  type TransportViewState,
 } from "../src/relay/IdleLogClear";
 
 class FakeTimer implements IdleClearTimer {
@@ -38,26 +40,32 @@ interface Harness {
   scheduler: IdleLogClear;
   timer: FakeTimer;
   drawingOpen: boolean;
-  ready: boolean;
+  opened: boolean;
+  viewState: TransportViewState;
+  outcome: LogClearOutcome;
   clears: number;
 }
 
-function harness(): Harness {
+function harness(maxRetries = 2): Harness {
   const timer = new FakeTimer();
   const state: Harness = {
     scheduler: null as unknown as IdleLogClear,
     timer,
     drawingOpen: false,
-    ready: true,
+    opened: true,
+    viewState: "ready",
+    outcome: "cleared",
     clears: 0,
   };
   state.scheduler = new IdleLogClear({
     delayMs: 3000,
+    maxRetries,
     isDrawingOpen: () => state.drawingOpen,
-    isReady: () => state.ready,
+    hasOpenedDrawing: () => state.opened,
+    viewState: () => state.viewState,
     clear: async () => {
       state.clears += 1;
-      return true;
+      return state.outcome;
     },
     timer,
   });
@@ -69,6 +77,15 @@ async function settle(): Promise<void> {
 }
 
 describe("IdleLogClear", () => {
+  test("does not schedule before a drawing has ever been opened", () => {
+    const state = harness();
+    state.opened = false;
+
+    state.scheduler.request();
+
+    expect(state.timer.pending).toBe(0);
+  });
+
   test("does not schedule while a drawing is open", () => {
     const state = harness();
     state.drawingOpen = true;
@@ -101,9 +118,21 @@ describe("IdleLogClear", () => {
     expect(state.clears).toBe(0);
   });
 
-  test("a loading transport view retries instead of dropping the clear", async () => {
+  test("a closed transport view stops instead of retrying forever", async () => {
     const state = harness();
-    state.ready = false;
+    state.viewState = "closed";
+    state.scheduler.request();
+
+    expect(state.timer.pending).toBe(0);
+    state.timer.fire();
+    await settle();
+    expect(state.clears).toBe(0);
+    expect(state.timer.pending).toBe(0);
+  });
+
+  test("a loading transport view retries, then clears when ready", async () => {
+    const state = harness();
+    state.viewState = "loading";
     state.scheduler.request();
 
     state.timer.fire();
@@ -111,10 +140,46 @@ describe("IdleLogClear", () => {
     expect(state.clears).toBe(0);
     expect(state.timer.pending).toBe(1);
 
-    state.ready = true;
+    state.viewState = "ready";
     state.timer.fire();
     await settle();
     expect(state.clears).toBe(1);
+    expect(state.timer.pending).toBe(0);
+  });
+
+  test("an unconfirmed line is retried, then bounded", async () => {
+    const state = harness(2);
+    state.outcome = "busy";
+    state.scheduler.request();
+
+    state.timer.fire();
+    await settle();
+    expect(state.clears).toBe(1);
+    expect(state.timer.pending).toBe(1);
+
+    state.timer.fire();
+    await settle();
+    expect(state.clears).toBe(2);
+    expect(state.timer.pending).toBe(1);
+
+    state.timer.fire();
+    await settle();
+    expect(state.clears).toBe(3);
+    expect(state.timer.pending).toBe(0);
+  });
+
+  test("an unchanged or failed clear is not retried", async () => {
+    for (const outcome of ["unchanged", "failed"] as const) {
+      const state = harness();
+      state.outcome = outcome;
+      state.scheduler.request();
+
+      state.timer.fire();
+      await settle();
+
+      expect(state.clears).toBe(1);
+      expect(state.timer.pending).toBe(0);
+    }
   });
 
   test("repeated requests share one pending timer", () => {
@@ -122,6 +187,26 @@ describe("IdleLogClear", () => {
     state.scheduler.request();
     state.scheduler.request();
     expect(state.timer.pending).toBe(1);
+  });
+
+  test("opening a drawing resets the retry budget", async () => {
+    const state = harness(1);
+    state.outcome = "busy";
+    state.scheduler.request();
+    state.timer.fire();
+    await settle();
+    expect(state.timer.pending).toBe(1);
+
+    state.drawingOpen = true;
+    state.scheduler.request();
+    expect(state.timer.pending).toBe(0);
+
+    state.drawingOpen = false;
+    state.outcome = "cleared";
+    state.scheduler.request();
+    state.timer.fire();
+    await settle();
+    expect(state.clears).toBe(2);
   });
 
   test("cancel drops the pending request", async () => {

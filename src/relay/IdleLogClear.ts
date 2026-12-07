@@ -11,27 +11,47 @@ export interface IdleClearTimer {
   cancel(handle: number): void;
 }
 
+/** The transport view's state, not just whether it is usable yet. */
+export type TransportViewState = "closed" | "loading" | "ready";
+
+export type LogClearOutcome =
+  | "cleared"
+  | "unchanged"
+  | "busy"
+  | "unavailable"
+  | "failed";
+
 export interface IdleLogClearOptions {
   delayMs: number;
+  /** Bound on loading/busy retries per idle episode. */
+  maxRetries: number;
   /** True while any Excalidraw pane is open on this device. */
   isDrawingOpen(): boolean;
-  /** True when the transport view is open and has loaded its log. */
-  isReady(): boolean;
-  /** Runs the compaction. Its boolean is informational only. */
-  clear(): Promise<boolean>;
+  /** True once a drawing has been opened in this session. */
+  hasOpenedDrawing(): boolean;
+  viewState(): TransportViewState;
+  /** Runs the compaction. */
+  clear(): Promise<LogClearOutcome>;
   timer: IdleClearTimer;
 }
 
 export class IdleLogClear {
   private handle: number | null = null;
   private running = false;
+  private attempts = 0;
 
   constructor(private readonly options: IdleLogClearOptions) {}
 
   /** Ask for a clear after the delay; an existing request is kept. */
   request(): void {
+    if (this.options.isDrawingOpen()) {
+      this.attempts = 0;
+      this.cancel();
+      return;
+    }
+    if (!this.options.hasOpenedDrawing()) return;
+    if (this.options.viewState() === "closed") return;
     if (this.handle !== null) return;
-    if (this.options.isDrawingOpen()) return;
 
     this.handle = this.options.timer.schedule(() => {
       this.handle = null;
@@ -47,21 +67,35 @@ export class IdleLogClear {
 
   private async run(): Promise<void> {
     if (this.running) return;
-    if (this.options.isDrawingOpen()) return;
+    if (this.options.isDrawingOpen()) {
+      this.attempts = 0;
+      return;
+    }
+    if (!this.options.hasOpenedDrawing()) return;
 
-    // The transport view can still be loading right after startup. Ask again
-    // instead of dropping the clear; a loaded view that declines compaction
-    // (already compact, or an unconfirmed line) is not retried.
-    if (!this.options.isReady()) {
-      this.request();
+    const state = this.options.viewState();
+    if (state === "closed") return;
+    if (state === "loading") {
+      this.retry();
       return;
     }
 
     this.running = true;
+    let outcome: LogClearOutcome;
     try {
-      await this.options.clear();
+      outcome = await this.options.clear();
     } finally {
       this.running = false;
     }
+
+    // A line may still be waiting for its echo. Retry that case; an unchanged
+    // or cleared log is done, and a failure should not spin in the background.
+    if (outcome === "busy") this.retry();
+  }
+
+  private retry(): void {
+    if (this.attempts >= this.options.maxRetries) return;
+    this.attempts += 1;
+    this.request();
   }
 }

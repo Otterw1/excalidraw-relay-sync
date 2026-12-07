@@ -200,9 +200,10 @@ from the compacted text rebuilds the same elements. Drawing files are not
 touched.
 
 - **Clear log when no drawing is open** (default on) runs a compaction three
-  seconds after the last Excalidraw pane on this device closes. It also runs at
-  startup when the transport view is open and no drawing is. It is skipped
-  while a line is unconfirmed or the transport view is closed.
+  seconds after the last Excalidraw pane on this device closes. It only runs
+  after a drawing has been opened in this session, so startup cannot rewrite
+  the log before Relay has merged it. It is skipped while a line is
+  unconfirmed or the transport view is closed.
 - **Synqra Relay: Clear transport log** and the **Clear log** button in
   settings run the same compaction immediately. The transport view must be
   open and loaded.
@@ -426,7 +427,7 @@ Without these, a "works" report cannot be separated from Relay's file sync.
 | Transport log file | `synqra-relay-log.md` | Markdown file carrying the Yjs log. Type a path or pick a vault folder from the suggestions; it must be in a shared folder. |
 | Open transport view on startup | on | Opens the sidebar view Relay drives. |
 | Show status bar | on | Shows `Synqra Relay: log open/...`; it never claims that Relay attached. |
-| Clear log when no drawing is open | on | Compacts the log three seconds after the last Excalidraw pane closes, and at startup when no drawing is open. Skips unconfirmed lines and a closed view. |
+| Clear log when no drawing is open | on | Compacts the log three seconds after the last Excalidraw pane closes, once a drawing has been opened this session. Skips unconfirmed lines and a closed view. |
 
 Commands: **Synqra Relay: Open transport view**, **Show diagnostics**, and
 **Clear transport log**. The settings tab has the same **Clear log** button.

@@ -10,7 +10,7 @@ describe("buildCompactedLog", () => {
 
     expect(result.text).toBe(`${LOG_HEADER}\n`);
     expect(result.docs).toBe(0);
-    expect(result.records).toBe(0);
+    expect(result.records).toHaveLength(0);
   });
 
   test("writes one full-state record per drawing", () => {
@@ -27,8 +27,8 @@ describe("buildCompactedLog", () => {
     ]);
 
     expect(result.docs).toBe(2);
-    expect(result.records).toBe(2);
-    expect(parseLog(result.text).records.map((record) => record.docId)).toEqual([
+    expect(result.records).toHaveLength(2);
+    expect(result.records.map((record) => record.docId)).toEqual([
       "One.excalidraw.md",
       "Two.excalidraw.md",
     ]);

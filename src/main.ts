@@ -8,7 +8,10 @@ import {
   resolveRelayApi,
   type RelayApiV0,
 } from "./relay/RelayApi";
-import { IdleLogClear } from "./relay/IdleLogClear";
+import {
+  IdleLogClear,
+  type LogClearOutcome,
+} from "./relay/IdleLogClear";
 import { ensureTransportLog } from "./relay/LogProvisioning";
 import {
   RelayLogView,
@@ -46,6 +49,7 @@ export default class SynqraRelayPlugin extends Plugin {
   private started = false;
   private idleClear!: IdleLogClear;
   private clearingLog = false;
+  private sawDrawing = false;
 
   override async onload(): Promise<void> {
     this.settings = normalizeSettings(await this.loadData());
@@ -53,12 +57,15 @@ export default class SynqraRelayPlugin extends Plugin {
     this.transport = new RelayTransport();
     this.idleClear = new IdleLogClear({
       delayMs: IDLE_CLEAR_DELAY_MS,
+      maxRetries: 5,
       isDrawingOpen: () => countExcalidrawViews(this.app) > 0,
-      isReady: () => {
+      hasOpenedDrawing: () => this.sawDrawing,
+      viewState: () => {
         const stats = this.transport.stats();
-        return stats.sinkOpen && stats.loaded;
+        if (!stats.sinkOpen) return "closed";
+        return stats.loaded ? "ready" : "loading";
       },
-      clear: () => this.clearTransportLog(false),
+      clear: () => this.compactTransportLog(false),
       timer: {
         schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
         cancel: (handle) => window.clearTimeout(handle),
@@ -167,9 +174,19 @@ export default class SynqraRelayPlugin extends Plugin {
    * same guard and explains why it refused. Drawing files are never touched.
    */
   async clearTransportLog(manual: boolean): Promise<boolean> {
-    if (this.clearingLog) return false;
-    if (!manual && !this.settings.clearLogWhenIdle) return false;
-    if (!manual && countExcalidrawViews(this.app) > 0) return false;
+    return (await this.compactTransportLog(manual)) === "cleared";
+  }
+
+  private async compactTransportLog(
+    manual: boolean,
+  ): Promise<LogClearOutcome> {
+    if (this.clearingLog) return "busy";
+    if (
+      !manual &&
+      (!this.settings.clearLogWhenIdle || !this.sawDrawing)
+    ) {
+      return "unchanged";
+    }
 
     const stats = this.transport.stats();
     if (!stats.sinkOpen || !stats.loaded) {
@@ -178,26 +195,41 @@ export default class SynqraRelayPlugin extends Plugin {
           "Synqra Relay: open the transport view before clearing the log.",
         );
       }
-      return false;
+      return "unavailable";
     }
 
     this.clearingLog = true;
     try {
-      if (!this.transport.compact()) {
+      const outcome = this.transport.compact();
+      if (outcome === "compacted") {
         if (manual) {
           new Notice(
-            "Synqra Relay: the log is already compact, or a line is still unconfirmed. Try again in a moment.",
+            "Synqra Relay: transport log compacted. Drawing files are unchanged.",
           );
         }
-        return false;
+        this.updateStatus();
+        return "cleared";
+      }
+      if (outcome === "already-compact") {
+        if (manual) {
+          new Notice("Synqra Relay: the transport log is already compact.");
+        }
+        return "unchanged";
+      }
+      if (outcome === "busy") {
+        if (manual) {
+          new Notice(
+            "Synqra Relay: a line is still unconfirmed. Try again in a moment.",
+          );
+        }
+        return "busy";
       }
       if (manual) {
         new Notice(
-          "Synqra Relay: transport log compacted. Drawing files are unchanged.",
+          "Synqra Relay: open the transport view before clearing the log.",
         );
       }
-      this.updateStatus();
-      return true;
+      return "unavailable";
     } catch (error) {
       this.logger.error("compacting the transport log failed", error);
       if (manual) {
@@ -205,7 +237,7 @@ export default class SynqraRelayPlugin extends Plugin {
           "Synqra Relay: could not clear the transport log. See the developer console.",
         );
       }
-      return false;
+      return "failed";
     } finally {
       this.clearingLog = false;
     }
@@ -412,6 +444,7 @@ export default class SynqraRelayPlugin extends Plugin {
   }
 
   private updateStatus(): void {
+    if (countExcalidrawViews(this.app) > 0) this.sawDrawing = true;
     const statusBar = this.statusBar;
     if (!statusBar) return;
 
@@ -441,10 +474,11 @@ export default class SynqraRelayPlugin extends Plugin {
       this.idleClear.cancel();
       return;
     }
+    if (countExcalidrawViews(this.app) > 0) this.sawDrawing = true;
     this.idleClear.request();
   }
 
   private cancelIdleClear(): void {
-    this.idleClear.cancel();
+    this.idleClear?.cancel();
   }
 }
