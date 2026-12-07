@@ -145,12 +145,49 @@ describe("CompactionBackups", () => {
     }
 
     expect(storage.files.size).toBe(3);
-    const entries = await backups.list();
+    const entries = (await backups.listWithSkipped()).entries;
     expect(entries.map((entry) => entry.createdAt)).toEqual([
       "2026-01-01 00:00:04",
       "2026-01-01 00:00:03",
       "2026-01-01 00:00:02",
     ]);
+  });
+
+  test("a pre-restore copy never prunes the backup being restored", async () => {
+    const storage = new MemoryStorage();
+    const backups = new CompactionBackups(storage);
+    const names: string[] = [];
+    for (let second = 0; second < 5; second += 1) {
+      const entry = await backups.create(
+        logText(`v${second}`),
+        "log.md",
+        "compact",
+        new Date(Date.UTC(2026, 0, 1, 0, 0, second)),
+      );
+      names.push(entry.name);
+    }
+    const oldest = names[0]!;
+
+    await backups.create(
+      logText("current"),
+      "log.md",
+      "restore",
+      new Date(Date.UTC(2026, 0, 1, 0, 1)),
+      oldest,
+    );
+
+    expect(storage.files.has(oldest)).toBe(true);
+    expect(storage.files.size).toBe(6);
+
+    await backups.create(
+      logText("later"),
+      "log.md",
+      "compact",
+      new Date(Date.UTC(2026, 0, 1, 0, 2)),
+    );
+
+    expect(storage.files.has(oldest)).toBe(false);
+    expect(storage.files.size).toBe(5);
   });
 
   test("retention is per source log", async () => {
@@ -172,7 +209,7 @@ describe("CompactionBackups", () => {
       );
     }
 
-    const entries = await backups.list();
+    const entries = (await backups.listWithSkipped()).entries;
     expect(entries.filter((entry) => entry.logLabel === "a-log")).toHaveLength(
       2,
     );
@@ -188,7 +225,7 @@ describe("CompactionBackups", () => {
     await backups.create(logText("new"), "log.md", "restore", new Date(Date.UTC(2026, 0, 2)));
     storage.files.set("notes.md", "not a backup");
 
-    const entries = await backups.list();
+    const entries = (await backups.listWithSkipped()).entries;
 
     expect(entries).toHaveLength(2);
     expect(entries[0]?.reason).toBe("restore");
@@ -218,7 +255,7 @@ describe("CompactionBackups", () => {
 
     expect(listing.entries.map((entry) => entry.name)).toEqual([kept.name]);
     expect(listing.unreadable).toEqual([broken.name]);
-    expect(await backups.list()).toHaveLength(1);
+    expect((await backups.listWithSkipped()).entries).toHaveLength(1);
   });
 
   test("reads only its own file names", async () => {

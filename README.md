@@ -223,7 +223,9 @@ A clear rewrites a shared document, so it is deliberately conservative:
   backup rather than from the pre-backup text.
 - **Synqra Relay: Clear transport log** and the **Clear log** button run the
   same sequence immediately. The transport view must be open and loaded.
-- Five backups per source log are kept, newest first. They live in this
+- Five backups per source log are kept, newest first. A restore keeps the
+  copy it is restoring even when retention would drop it, so the folder can
+  briefly hold six until the next backup. They live in this
   plugin's configuration folder, which normally sits outside every folder Relay
   shares; the plugin cannot verify which folders those are, so do not share the
   configuration folder. Relay carries only files inside the folders it shares.
@@ -583,7 +585,7 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 211 tests cover the log codec, transport batching, full replay and
+The 212 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings

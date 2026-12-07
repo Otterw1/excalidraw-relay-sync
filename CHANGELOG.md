@@ -25,8 +25,10 @@ Notable changes to Synqra Relay. The plugin has no tagged release yet.
   applies the restored records to open drawings immediately. Records with
   unusable Yjs bytes are skipped rather than appended; a backup with none left
   is reported as unreadable. A second restore of the same backup is a no-op.
-  Copies taken from a different log path are marked in the chooser, because
-  merging them can bring back old drawing state.
+  The chosen copy is kept even when retention would trim it, so a failed
+  restore can be retried; the folder can hold six copies until the next
+  backup. Copies taken from a different log path are marked in the chooser,
+  because merging them can bring back old drawing state.
 - **Transport log file** accepts a typed vault path and now suggests vault
   folders; picking one keeps the current log file name and switches an
   already-open transport view immediately.

@@ -767,6 +767,9 @@ export default class SynqraRelayPlugin extends Plugin {
             current,
             this.settings.transportLogPath,
             "restore",
+            new Date(),
+            // The pre-restore copy must not prune the backup being restored.
+            entry.name,
           );
         },
       });

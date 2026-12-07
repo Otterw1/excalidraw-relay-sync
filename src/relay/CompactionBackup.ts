@@ -200,6 +200,8 @@ export class CompactionBackups {
     logPath: string,
     reason: BackupReason,
     now = new Date(),
+    /** A copy retention must not drop; a restore keeps its own source. */
+    alsoKeep?: string,
   ): Promise<BackupEntry> {
     const name = backupFileName(logPath, reason, now);
     const meta = parseBackupName(name);
@@ -233,17 +235,13 @@ export class CompactionBackups {
     }
 
     const parsed = parseLog(text);
-    await this.prune(name);
+    await this.prune(name, alsoKeep);
     return {
       ...meta,
       bytes: text.length,
       records: parsed.records.length,
       skipped: parsed.skipped,
     };
-  }
-
-  async list(): Promise<BackupEntry[]> {
-    return (await this.listWithSkipped()).entries;
   }
 
   /**
@@ -300,13 +298,13 @@ export class CompactionBackups {
    * recovery history of another. Best effort: a failed prune must not fail
    * the backup that was just made.
    */
-  private async prune(keep: string): Promise<void> {
+  private async prune(keep: string, alsoKeep?: string): Promise<void> {
     const counts = new Map<string, number>();
     for (const name of await this.validNames()) {
       const meta = parseBackupName(name);
       if (!meta) continue;
       const count = counts.get(meta.logHash) ?? 0;
-      if (count < this.limit || name === keep) {
+      if (count < this.limit || name === keep || name === alsoKeep) {
         counts.set(meta.logHash, count + 1);
         continue;
       }
