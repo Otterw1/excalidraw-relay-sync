@@ -351,10 +351,10 @@ veröffentlichen, im Directory erneut prüfen lassen.
 
 ## 9. Was noch offen ist
 
-Abgeschlossen sind Repository, Push, Tag und Release **von 0.1.0**. 0.1.0 ist
-für offene Zeichnungen fehlerhaft; 0.1.1 ist lokal fertig, aber ohne
-ausdrückliche Freigabe nicht gepusht oder veröffentlicht. Offen ist außerdem
-die Einreichung im Community-Verzeichnis: Sie braucht ein angemeldetes
+Abgeschlossen sind Repository, Push, Tag und Release **von 0.1.0 und 0.1.1**;
+maßgeblich bleibt die Tabelle in §1. 0.1.0 ist für offene Zeichnungen
+fehlerhaft, 0.1.1 repariert das. Offen ist nur die Einreichung im
+Community-Verzeichnis: Sie braucht ein angemeldetes
 Obsidian-Konto mit verknüpftem GitHub-Konto. Ohne dieses Konto lässt sich das
 Formular in §5 nicht abschicken, und ein Konto für den Nutzer anzulegen ist
 keine Aufgabe, die ein Agent übernehmen kann.

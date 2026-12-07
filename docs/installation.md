@@ -29,7 +29,7 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 Welcher Weg derzeit verfügbar ist, führt
 [Veröffentlichung §1](publishing.md#1-aktueller-stand-7-dezember-2026). Die
 Einreichung in das Community-Verzeichnis ist beschrieben und noch offen. Das
-öffentliche Repository mit Release 0.1.0 existiert dagegen, sodass **BRAT**
+öffentliche Repository mit Release 0.1.1 existiert dagegen, sodass **BRAT**
 die von ihm verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier
 niemand in Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg
 ohne Netzzugriff.
