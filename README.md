@@ -224,8 +224,11 @@ A clear rewrites a shared document, so it is deliberately conservative:
 - **Synqra Relay: Clear transport log** and the **Clear log** button run the
   same sequence immediately. The transport view must be open and loaded.
 - Five backups per source log are kept, newest first. They live in this
-  plugin's configuration folder, not in a Relay-shared folder, so Relay neither
-  syncs nor sees them. They are plain text, like the log itself.
+  plugin's configuration folder, which normally sits outside every folder Relay
+  shares; the plugin cannot verify which folders those are, so do not share the
+  configuration folder. Relay carries only files inside the folders it shares.
+  They are plain text, like the log itself, and removing the plugin removes
+  them.
 
 **Restore is merge-aware.** It never writes a backup over the current log. It
 appends only the records the current log is missing, keeps the current text as
@@ -485,10 +488,12 @@ chooser. Backups are stored under
   rolls back when the view does not hold it. The append-only history is
   discarded; the drawing files are unchanged.
 - **Backups are local to this device.** They are written to the plugin's
-  configuration folder and are not synced. They protect against a bad clear or
-  restore, not against losing the device: a change that existed only in the log
-  and never reached a drawing file is still gone if the device is lost. Five
-  per source log are kept.
+  configuration folder, which normally sits outside the folders Relay shares;
+  the plugin cannot verify that, so keep the configuration folder unshared.
+  They protect against a bad clear or restore, not against losing the device:
+  a change that existed only in the log and never reached a drawing file is
+  still gone if the device is lost. Five per source log are kept, and removing
+  the plugin removes them.
 - **Restore validation runs on the main thread.** Every candidate backup record
   is applied to a scratch Yjs document, then the appended records are replayed
   into the live drawings. A very large backup can briefly freeze Obsidian, so
@@ -578,7 +583,7 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 210 tests cover the log codec, transport batching, full replay and
+The 211 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings

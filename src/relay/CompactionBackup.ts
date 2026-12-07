@@ -242,9 +242,20 @@ export class CompactionBackups {
     };
   }
 
-  /** Newest first; unreadable backups are omitted rather than offered. */
   async list(): Promise<BackupEntry[]> {
+    return (await this.listWithSkipped()).entries;
+  }
+
+  /**
+   * Newest first; unreadable backups are omitted rather than offered, but
+   * named so the caller can say they exist instead of "no backups yet".
+   */
+  async listWithSkipped(): Promise<{
+    entries: BackupEntry[];
+    unreadable: string[];
+  }> {
     const entries: BackupEntry[] = [];
+    const unreadable: string[] = [];
     for (const name of await this.validNames()) {
       const meta = parseBackupName(name);
       if (!meta) continue;
@@ -254,7 +265,10 @@ export class CompactionBackups {
       } catch {
         text = null;
       }
-      if (text === null) continue;
+      if (text === null) {
+        unreadable.push(name);
+        continue;
+      }
       const parsed = parseLog(text);
       entries.push({
         ...meta,
@@ -263,7 +277,7 @@ export class CompactionBackups {
         skipped: parsed.skipped,
       });
     }
-    return entries;
+    return { entries, unreadable };
   }
 
   async read(name: string): Promise<string | null> {

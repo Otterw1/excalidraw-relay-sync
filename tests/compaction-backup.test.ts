@@ -45,6 +45,16 @@ class FailingWriteStorage extends MemoryStorage {
   }
 }
 
+/** A file that exists but cannot be read, like a locked or corrupt copy. */
+class FailingReadStorage extends MemoryStorage {
+  throwFor: string | null = null;
+
+  override async read(name: string): Promise<string | null> {
+    if (name === this.throwFor) throw new Error("read failed");
+    return await super.read(name);
+  }
+}
+
 function logText(value: string, docId = "drawing.md"): string {
   const doc = new Y.Doc();
   doc.getText("content").insert(0, value);
@@ -185,6 +195,30 @@ describe("CompactionBackups", () => {
     expect(entries[0]?.records).toBe(1);
     expect(entries[1]?.createdAt).toBe("2026-01-01 00:00:00");
     expect(entries[0]?.name).not.toBe("notes.md");
+  });
+
+  test("lists readable copies and names the ones it could not read", async () => {
+    const storage = new FailingReadStorage();
+    const backups = new CompactionBackups(storage);
+    const kept = await backups.create(
+      logText("old"),
+      "log.md",
+      "compact",
+      new Date(Date.UTC(2026, 0, 1)),
+    );
+    const broken = await backups.create(
+      logText("new"),
+      "log.md",
+      "compact",
+      new Date(Date.UTC(2026, 0, 2)),
+    );
+    storage.throwFor = broken.name;
+
+    const listing = await backups.listWithSkipped();
+
+    expect(listing.entries.map((entry) => entry.name)).toEqual([kept.name]);
+    expect(listing.unreadable).toEqual([broken.name]);
+    expect(await backups.list()).toHaveLength(1);
   });
 
   test("reads only its own file names", async () => {

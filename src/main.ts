@@ -48,6 +48,11 @@ const STATUS_REFRESH_MS = 2000;
  */
 const IDLE_CLEAR_DELAY_MS = 3000;
 
+/** Shared restore-notice suffix; a clean backup says nothing extra. */
+function skippedLines(count: number): string {
+  return count > 0 ? ` ${count} unreadable backup line(s) were skipped.` : "";
+}
+
 export type LogPathSwitchResult = "switched" | "no-view" | "failed";
 
 export default class SynqraRelayPlugin extends Plugin {
@@ -63,6 +68,7 @@ export default class SynqraRelayPlugin extends Plugin {
   private started = false;
   private idleClear!: IdleLogClear;
   private clearingLog = false;
+  private restoringLog = false;
   /** Only one background failure notice per session is useful. */
   private autoClearFailureNoticed = false;
   private sawDrawing = false;
@@ -242,7 +248,16 @@ export default class SynqraRelayPlugin extends Plugin {
   private async compactTransportLog(
     manual: boolean,
   ): Promise<LogClearOutcome> {
-    if (this.clearingLog) return "busy";
+    if (this.clearingLog || this.restoringLog) {
+      // A background clear may be between its backup write and its replace;
+      // silence here would look like the click did nothing.
+      if (manual) {
+        new Notice(
+          "Synqra Relay: a clear or restore is already running; try again in a moment.",
+        );
+      }
+      return "busy";
+    }
     if (
       !manual &&
       (!this.settings.clearLogWhenIdle || !this.sawDrawing)
@@ -649,6 +664,12 @@ export default class SynqraRelayPlugin extends Plugin {
 
   /** Offer the local pre-clear and pre-restore copies, newest first. */
   async restoreTransportLog(): Promise<void> {
+    if (this.clearingLog || this.restoringLog) {
+      new Notice(
+        "Synqra Relay: a clear or restore is already running; try again in a moment.",
+      );
+      return;
+    }
     const stats = this.transport.stats();
     if (!stats.sinkOpen || !stats.loaded) {
       new Notice(
@@ -658,8 +679,9 @@ export default class SynqraRelayPlugin extends Plugin {
     }
 
     let entries: BackupEntry[];
+    let unreadable: string[];
     try {
-      entries = await this.backups.list();
+      ({ entries, unreadable } = await this.backups.listWithSkipped());
     } catch (error) {
       this.logger.error("listing local backups failed", error);
       new Notice(
@@ -667,9 +689,16 @@ export default class SynqraRelayPlugin extends Plugin {
       );
       return;
     }
+    if (unreadable.length > 0) {
+      this.logger.warn(
+        `could not read ${unreadable.length} local backup(s): ${unreadable.join(", ")}`,
+      );
+    }
     if (entries.length === 0) {
       new Notice(
-        "Synqra Relay: no local backups yet. One is written before every clear or restore.",
+        unreadable.length > 0
+          ? `Synqra Relay: ${unreadable.length} backup file(s) exist but could not be read; nothing was changed.`
+          : "Synqra Relay: no local backups yet. One is written before every clear or restore.",
       );
       return;
     }
@@ -684,6 +713,12 @@ export default class SynqraRelayPlugin extends Plugin {
   }
 
   private async restoreBackup(entry: BackupEntry): Promise<void> {
+    if (this.clearingLog || this.restoringLog) {
+      new Notice(
+        "Synqra Relay: a clear or restore is already running; try again in a moment.",
+      );
+      return;
+    }
     const stats = this.transport.stats();
     if (!stats.sinkOpen || !stats.loaded) {
       new Notice(
@@ -706,6 +741,7 @@ export default class SynqraRelayPlugin extends Plugin {
     }
 
     let result: RestoreResult;
+    this.restoringLog = true;
     try {
       result = await this.transport.restore(text, {
         beforeReplace: async (current) => {
@@ -722,31 +758,23 @@ export default class SynqraRelayPlugin extends Plugin {
         "Synqra Relay: could not restore the log. See the developer console.",
       );
       return;
+    } finally {
+      this.restoringLog = false;
     }
 
     switch (result.outcome) {
-      case "restored": {
-        const skipped =
-          result.skipped > 0
-            ? ` ${result.skipped} unreadable backup line(s) were skipped.`
-            : "";
+      case "restored":
         new Notice(
-          `Synqra Relay: merged ${result.added} record(s) from the backup into the log; the current log was kept.${skipped}`,
+          `Synqra Relay: merged ${result.added} record(s) from the backup into the log; the current log was kept.${skippedLines(result.skipped)}`,
           8000,
         );
         this.updateStatus();
         return;
-      }
-      case "already-present": {
-        const skipped =
-          result.skipped > 0
-            ? ` ${result.skipped} unreadable backup line(s) were skipped.`
-            : "";
+      case "already-present":
         new Notice(
-          `Synqra Relay: the log already contains every usable record in that backup.${skipped}`,
+          `Synqra Relay: the log already contains every usable record in that backup.${skippedLines(result.skipped)}`,
         );
         return;
-      }
       case "unreadable":
         new Notice(
           `Synqra Relay: that backup has no readable records; ${result.skipped} unreadable line(s) were skipped. The log was not changed.`,

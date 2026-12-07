@@ -37,9 +37,11 @@ Notable changes to Synqra Relay. The plugin has no tagged release yet.
 ### Changed
 
 - **Auto-clear is now off by default.** It rewrites a shared log and cannot see
-  other devices, so enabling it now asks for confirmation. A configuration
-  saved under the previous default is migrated to off once, with a notice; an
-  explicit re-enable after the warning is kept.
+  other devices, so enabling it now asks for confirmation. When enabled it
+  still runs three seconds after the last Excalidraw pane closes, and only on a
+  device that opened a drawing this session. A configuration saved under the
+  previous default is migrated to off once, with a notice; an explicit
+  re-enable after the warning is kept.
 - The clear notices now say that the previous log was backed up locally.
 - The repository's main branch now carries Synqra Relay. The earlier
   non-Synqra `excalidraw-relay-sync` plugin lives on the `relay-sync` branch.

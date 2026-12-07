@@ -187,7 +187,7 @@ export class SettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName("Backups").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
-      text: `Local copies of the whole transport log, written before every clear or restore and verified by reading them back. They stay in this plugin's configuration folder (${backupDirectory(this.app.vault.configDir)}) and are not synced by Relay. The newest ${BACKUP_LIMIT} per log are kept. A restore merges only the records the current log is missing; it never replaces the current log or another device's newer records.`,
+      text: `Local copies of the whole transport log, written before every clear or restore and verified by reading them back. They stay in this plugin's configuration folder (${backupDirectory(this.app.vault.configDir)}), which normally sits outside the folders Relay shares; Relay's API cannot confirm which folders those are, so keep this folder unshared. Removing the plugin removes them. The newest ${BACKUP_LIMIT} per log are kept. A restore merges only the records the current log is missing; it never replaces the current log or another device's newer records.`,
     });
 
     new Setting(containerEl)
