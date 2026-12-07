@@ -19,9 +19,10 @@ Synchronisationsinfrastruktur.
 > [`docs/relay-excalidraw-limits.md`](docs/relay-excalidraw-limits.md).
 
 > **Status:** Externe Obsidian-Erweiterung (kein Core-Plugin), Arbeitsstand
-> **0.1.1**. Der öffentliche [Release 0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0)
-> enthält noch die wirkungslose Live-Registrierung; 0.1.1 ist vorbereitet, aber
-> noch nicht veröffentlicht. Die Einreichung in das Community-Verzeichnis ist
+> **0.1.1**. Der öffentliche [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1)
+> repariert die wirkungslose Live-Registrierung aus
+> [0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0).
+> Die Einreichung in das Community-Verzeichnis ist
 > vorbereitet, aber noch nicht erfolgt. Die Laufzeitprüfung mit Obsidian, Relay
 > und zwei Geräten steht aus – die genaue Liste steht in
 > [Kompatibilität §5](docs/compatibility.md#5-getestete-umgebungen).

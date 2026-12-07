@@ -2,7 +2,7 @@
 
 Diese Seite beschreibt jede unterstützte Installationsart, die Prüfung nach
 dem ersten Start, Updates und die Deinstallation. Sie gilt für Version
-**0.1.1** (Arbeitsstand; der öffentliche Release ist noch 0.1.0).
+**0.1.1** (öffentlicher Release).
 
 ## 1. Voraussetzungen
 
@@ -22,12 +22,12 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Art | Geeignet für | Automatische Updates | Hinweis |
 |---|---|---|---|
 | Community-Verzeichnis | alle Anwender | ja, über Obsidian | erst nach der Einreichung |
-| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.0 vorhanden, aber **für offene Zeichnungen fehlerhaft**; 0.1.1 noch nicht veröffentlicht. Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
+| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.1 vorhanden; 0.1.0 war **für offene Zeichnungen fehlerhaft**. Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
 | Manuell | Offline-Installation, eigene Builds, Mobile | nein | drei Dateien, kein Netzzugriff |
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
 Welcher Weg derzeit verfügbar ist, führt
-[Veröffentlichung §1](publishing.md#1-aktueller-stand-5-dezember-2026). Die
+[Veröffentlichung §1](publishing.md#1-aktueller-stand-7-dezember-2026). Die
 Einreichung in das Community-Verzeichnis ist beschrieben und noch offen. Das
 öffentliche Repository mit Release 0.1.0 existiert dagegen, sodass **BRAT**
 die von ihm verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier
@@ -110,10 +110,10 @@ Ablauf:
 4. Plugin in **Einstellungen → Community-Plugins** aktivieren.
 5. Updates über BRATs Befehl zum Prüfen auf Aktualisierungen.
 
-Das Repository und das Release 0.1.0 sind öffentlich, die drei Assets liegen
-am Release. **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte nicht
-neu installiert werden; 0.1.1 ist vorbereitet, aber noch nicht veröffentlicht.
-Bis dahin die `main.js` aus diesem Arbeitsstand manuell installieren (§3). Dass
+Das Repository und die Releases sind öffentlich, die drei Assets liegen an
+beiden Releases. **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte
+nicht neu installiert werden; BRAT lädt die neueste Version, derzeit 0.1.1.
+Alternativ die `main.js` aus diesem Arbeitsstand manuell installieren (§3). Dass
 BRAT aus dem Repository installiert, ist hier **nicht geprüft** 🟡; belegt ist
 nur, dass die von BRAT verlangten Voraussetzungen erfüllt sind. Die Einrichtung
 für spätere Versionen steht in [Veröffentlichung](publishing.md).

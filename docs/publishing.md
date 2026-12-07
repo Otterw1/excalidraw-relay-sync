@@ -5,24 +5,25 @@ GitHub-Repository und ein Eintrag im offiziellen Obsidian-Community-Verzeichnis
 wird. Sie ist für Maintainer geschrieben und enthält den aktuellen Stand,
 damit niemand einen Schritt für erledigt hält, der es nicht ist.
 
-## 1. Aktueller Stand (5. Dezember 2026)
+## 1. Aktueller Stand (7. Dezember 2026)
 
 | Schritt | Stand |
 |---|---|
 | Quellcode, Tests, Build | fertig; 205 Tests, Typecheck und Build grün (Arbeitsstand 0.1.1) |
 | README, LICENSE, Manifest, Versionsdatei | fertig |
-| Release-Workflow | am 5. Dezember 2026 ausgeführt (Lauf [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091)); die Fassung auf `main` ist noch nicht gelaufen 🟡 |
+| Release-Workflow | am 7. Dezember 2026 für 0.1.1 ausgeführt (Lauf [47777078156](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47777078156)), Notizen aus dem passenden `CHANGELOG.md`-Abschnitt ✅ |
 | lokales Git-Repository | angelegt und committet |
 | öffentliches GitHub-Repository | ✅ [Otterw1/excalidraw-relay-sync](https://github.com/Otterw1/excalidraw-relay-sync), Standardbranch `main` |
 | GitHub-Release 0.1.0 | ✅ [Release 0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0) mit `main.js`, `manifest.json`, `styles.css` – **funktional fehlerhaft**, siehe 0.1.1 |
-| Arbeitsstand 0.1.1 | lokal fertig, gebaut und getestet; **nicht committet, gepusht oder veröffentlicht** |
+| GitHub-Release 0.1.1 | ✅ [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1) mit `main.js`, `manifest.json`, `styles.css`; Arbeitsstand 0.1.1 committet, gepusht und veröffentlicht |
 | Einreichung bei Obsidian | **noch nicht erfolgt** |
 | Review durch Obsidian | **noch nicht erfolgt** |
 
 Diese Tabelle ist der maßgebliche Stand; README und Installationsseite fassen
 ihn zusammen und verweisen hierher. Repository und Release entstanden am
 5. Dezember 2026 über den
-GitHub-Gerätefluss der GitHub CLI mit dem Konto `Otterw1`; der Beleg ist der
+GitHub-Gerätefluss der GitHub CLI mit dem Konto `Otterw1`; 0.1.1 folgte am
+7. Dezember 2026 über den Tag-Workflow. Der Beleg ist der
 [Commit-Verlauf](https://github.com/Otterw1/excalidraw-relay-sync/commits/main).
 Offen ist nur die Einreichung im Community-Verzeichnis: Sie verlangt ein
 angemeldetes Obsidian-Konto mit verknüpftem GitHub-Konto, und ein solches Konto
@@ -42,9 +43,9 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `README.md` im Wurzelverzeichnis, Zweck und Benutzung | `README.md` | ✅ |
 | `LICENSE` im Wurzelverzeichnis | `LICENSE` (MIT) | ✅ |
 | `manifest.json` im Wurzelverzeichnis | `manifest.json` | ✅ |
-| `version` im Format `x.y.z` | `0.1.0` veröffentlicht; `0.1.1` vorbereitet | ✅ / offen |
-| Release-Tag exakt gleich `version` | `0.1.0` (ohne `v`) veröffentlicht; `0.1.1` noch nicht | ✅ / offen |
-| Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets am Release 0.1.0 | ✅ |
+| `version` im Format `x.y.z` | `0.1.0` und `0.1.1` veröffentlicht | ✅ |
+| Release-Tag exakt gleich `version` | `0.1.0` und `0.1.1` (ohne `v`) veröffentlicht | ✅ |
+| Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets an beiden Releases | ✅ |
 | Beschreibung ≤ 250 Zeichen, endet mit `.` | 101 Zeichen | ✅ |
 | `id` einzigartig, ohne `obsidian` | `excalidraw-relay-sync` | ✅ |
 | Name ohne „Obsidian“, nicht endend auf „Plugin“ | `Excalidraw Relay Sync` | ✅ |
@@ -52,7 +53,7 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `isDesktopOnly` korrekt | `false`; keine Node-/Electron-API | ✅ |
 | Befehls-IDs ohne Plugin-ID | `check-current-drawing`, `show-relay-diagnostics` | ✅ |
 | kein Beispielcode aus dem Template | keiner | ✅ |
-| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ im Lauf [47483320091](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47483320091) (Fassung mit `@v4` und `--generate-notes`); die Fassung auf `main` (`@v5`, Notizen aus `CHANGELOG.md`) ist noch nicht gelaufen 🟡 |
+| Quellcode und Release-Assets passen zusammen | Workflow baut aus dem Tag | ✅ im Lauf [47777078156](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47777078156) (Tag `0.1.1`, `@v5`, Notizen aus `CHANGELOG.md`); `main.js` 42197 Bytes |
 
 Die Version im Manifest ist die Version, die Obsidian für die Installation
 verwendet. Sie muss zum Tag und zu `versions.json` passen.
