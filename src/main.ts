@@ -12,20 +12,31 @@ import {
   IdleLogClear,
   type LogClearOutcome,
 } from "./relay/IdleLogClear";
+import {
+  backupLogHash,
+  backupReasonLabel,
+  CompactionBackups,
+  type BackupEntry,
+} from "./relay/CompactionBackup";
 import { ensureTransportLog } from "./relay/LogProvisioning";
 import {
   RelayLogView,
   RELAY_TRANSPORT_VIEW_TYPE,
 } from "./relay/RelayLogView";
-import { RelayTransport } from "./relay/RelayTransport";
+import { RelayTransport, type RestoreResult } from "./relay/RelayTransport";
+import { AdapterBackupStorage, backupDirectory } from "./relay/VaultBackups";
 import {
+  autoClearWasEnabled,
   DEFAULT_SETTINGS,
   normalizeSettings,
+  SETTINGS_VERSION,
+  settingsVersionOf,
   type Settings,
 } from "./settings/Settings";
 import { SettingsTab } from "./settings/SettingsTab";
 import { diagnosticsText } from "./status/Diagnostics";
 import { statusText, statusTooltip } from "./status/Status";
+import { BackupRestoreModal } from "./ui/BackupRestoreModal";
 import { DiagnosticsModal } from "./ui/DiagnosticsModal";
 import { Logger } from "./utils/Logger";
 
@@ -43,6 +54,7 @@ export default class SynqraRelayPlugin extends Plugin {
   override settings: Settings = DEFAULT_SETTINGS;
 
   private transport!: RelayTransport;
+  private backups!: CompactionBackups;
   private binding: ExcalidrawBinding | null = null;
   private logger!: Logger;
   private statusBar: HTMLElement | null = null;
@@ -51,13 +63,40 @@ export default class SynqraRelayPlugin extends Plugin {
   private started = false;
   private idleClear!: IdleLogClear;
   private clearingLog = false;
+  /** Only one background failure notice per session is useful. */
+  private autoClearFailureNoticed = false;
   private sawDrawing = false;
   private pathChangeQueue: Promise<unknown> = Promise.resolve();
 
   override async onload(): Promise<void> {
-    this.settings = normalizeSettings(await this.loadData());
     this.logger = new Logger();
+    const raw: unknown = await this.loadData();
+    const storedVersion = settingsVersionOf(raw);
+    this.settings = normalizeSettings(raw);
+    if (storedVersion !== null && storedVersion < SETTINGS_VERSION) {
+      // The old default enabled a background rewrite that can replace another
+      // device's unsent edits. Disable it once instead of inheriting it, and
+      // persist the new version so the next choice is the user's.
+      const hadAutoClear = autoClearWasEnabled(raw);
+      try {
+        await this.saveData(this.settings);
+      } catch (error) {
+        this.logger.error("saving the migrated settings failed", error);
+      }
+      if (hadAutoClear) {
+        new Notice(
+          "Synqra Relay: automatic log clearing is now off by default, because a clear can replace another device's unsent edits. Enable it in settings only when this is the only active device; every clear is backed up locally first.",
+          12000,
+        );
+      }
+    }
     this.transport = new RelayTransport();
+    this.backups = new CompactionBackups(
+      new AdapterBackupStorage(
+        this.app.vault.adapter,
+        backupDirectory(this.app.vault.configDir),
+      ),
+    );
     this.idleClear = new IdleLogClear({
       delayMs: IDLE_CLEAR_DELAY_MS,
       maxRetries: 5,
@@ -102,6 +141,13 @@ export default class SynqraRelayPlugin extends Plugin {
       name: "Clear transport log",
       callback: () => {
         void this.clearTransportLog(true);
+      },
+    });
+    this.addCommand({
+      id: "restore-transport-log",
+      name: "Restore transport log from backup",
+      callback: () => {
+        void this.restoreTransportLog();
       },
     });
 
@@ -169,13 +215,25 @@ export default class SynqraRelayPlugin extends Plugin {
     this.scheduleIdleClear();
   }
 
+  /** Tell the user once per session why an opted-in auto-clear did not run. */
+  private reportAutoClearFailure(reason: string): void {
+    this.logger.warn(`automatic log clearing did not run: ${reason}`);
+    if (this.autoClearFailureNoticed) return;
+    this.autoClearFailureNoticed = true;
+    new Notice(
+      `Synqra Relay: automatic log clearing did not run. ${reason}`,
+      10000,
+    );
+  }
+
   /**
    * Replace the append-only log with one full-state line per drawing.
    *
-   * Automatic compaction only runs while no Excalidraw pane is open on this
-   * device and the transport view is loaded; otherwise a rewrite could
-   * overwrite a line that is still in flight. The manual command uses the
-   * same guard and explains why it refused. Drawing files are never touched.
+   * Automatic compaction is opt-in, runs only while no Excalidraw pane is
+   * open on this device and the transport view is loaded, and is preceded by
+   * a verified local backup. The rewrite itself is verified against the live
+   * documents and rolled back if the view does not hold it exactly. Drawing
+   * files are never touched.
    */
   async clearTransportLog(manual: boolean): Promise<boolean> {
     return (await this.compactTransportLog(manual)) === "cleared";
@@ -212,36 +270,85 @@ export default class SynqraRelayPlugin extends Plugin {
 
     this.clearingLog = true;
     try {
-      const outcome = this.transport.compact();
-      if (outcome === "compacted") {
-        if (manual) {
-          new Notice(
-            "Synqra Relay: transport log compacted. Drawing files are unchanged.",
+      const outcome = await this.transport.compact({
+        beforeReplace: async (original) => {
+          await this.backups.create(
+            original,
+            this.settings.transportLogPath,
+            "compact",
           );
-        }
-        this.updateStatus();
-        return "cleared";
-      }
-      if (outcome === "already-compact") {
-        if (manual) {
-          new Notice("Synqra Relay: the transport log is already compact.");
-        }
-        return "unchanged";
-      }
-      if (outcome === "busy") {
-        if (manual) {
+        },
+      });
+      switch (outcome) {
+        case "compacted":
+          if (manual) {
+            new Notice(
+              "Synqra Relay: transport log compacted; the previous log is backed up locally. Drawing files are unchanged.",
+            );
+          }
+          this.updateStatus();
+          return "cleared";
+        case "already-compact":
+          if (manual) {
+            new Notice("Synqra Relay: the transport log is already compact.");
+          }
+          return "unchanged";
+        case "busy":
+          if (manual) {
+            new Notice(
+              "Synqra Relay: the log is still settling. Try again in a moment.",
+            );
+          }
+          return "busy";
+        case "unavailable":
+          if (manual) {
+            new Notice(
+              "Synqra Relay: open or reopen the transport view before clearing the log.",
+            );
+          }
+          return "unavailable";
+        case "backup-failed":
+          if (manual) {
+            new Notice(
+              "Synqra Relay: could not write and verify a local backup, so the log was not changed.",
+            );
+          } else {
+            this.reportAutoClearFailure(
+              "The pre-clear backup could not be verified, so the log was not changed.",
+            );
+          }
+          return "failed";
+        case "verification-failed":
+          if (manual) {
+            new Notice(
+              "Synqra Relay: the compacted log did not verify, so the log was not changed.",
+            );
+          } else {
+            this.reportAutoClearFailure(
+              "The compacted log did not verify, so the log was not changed.",
+            );
+          }
+          return "failed";
+        case "rolled-back":
+          if (manual) {
+            new Notice(
+              "Synqra Relay: the compacted log did not verify; the previous log was restored.",
+            );
+          } else {
+            this.reportAutoClearFailure(
+              "The compacted log did not verify; the previous log was restored.",
+            );
+          }
+          return "failed";
+        case "rollback-failed":
           new Notice(
-            "Synqra Relay: a line is still unconfirmed. Try again in a moment.",
+            "Synqra Relay: clearing failed and the automatic rollback could not be verified. Use Restore from backup in settings.",
+            15000,
           );
-        }
-        return "busy";
+          this.logger.error("compaction rollback could not be verified");
+          return "failed";
       }
-      if (manual) {
-        new Notice(
-          "Synqra Relay: open the transport view before clearing the log.",
-        );
-      }
-      return "unavailable";
+      return "failed";
     } catch (error) {
       this.logger.error("compacting the transport log failed", error);
       if (manual) {
@@ -493,8 +600,29 @@ export default class SynqraRelayPlugin extends Plugin {
   }
 
   showDiagnostics(): void {
+    void this.openDiagnostics();
+  }
+
+  private async openDiagnostics(): Promise<void> {
     const relay = inspectRelay(this.app);
     const stats = this.transport.stats();
+    let backupCount = 0;
+    let backupLatest: string | null = null;
+    try {
+      const currentHash = backupLogHash(this.settings.transportLogPath);
+      const backups = (await this.backups.list()).filter(
+        (entry) => entry.logHash === currentHash,
+      );
+      backupCount = backups.length;
+      const latest = backups[0];
+      if (latest) {
+        backupLatest = `${latest.createdAt} (${backupReasonLabel(
+          latest.reason,
+        )}, ${latest.records} records)`;
+      }
+    } catch (error) {
+      this.logger.warn("listing local backups failed", error);
+    }
     const text = diagnosticsText({
       version: this.manifest.version,
       relayAvailable: relay.available,
@@ -512,8 +640,146 @@ export default class SynqraRelayPlugin extends Plugin {
       dropped: stats.dropped,
       pending: stats.pending,
       clearLogWhenIdle: this.settings.clearLogWhenIdle,
+      backupCount,
+      backupLatest,
+      backupFolder: backupDirectory(this.app.vault.configDir),
     });
     new DiagnosticsModal(this.app, text).open();
+  }
+
+  /** Offer the local pre-clear and pre-restore copies, newest first. */
+  async restoreTransportLog(): Promise<void> {
+    const stats = this.transport.stats();
+    if (!stats.sinkOpen || !stats.loaded) {
+      new Notice(
+        "Synqra Relay: open or reopen the transport view and wait for it to load before restoring.",
+      );
+      return;
+    }
+
+    let entries: BackupEntry[];
+    try {
+      entries = await this.backups.list();
+    } catch (error) {
+      this.logger.error("listing local backups failed", error);
+      new Notice(
+        "Synqra Relay: could not read the local backups. See the developer console.",
+      );
+      return;
+    }
+    if (entries.length === 0) {
+      new Notice(
+        "Synqra Relay: no local backups yet. One is written before every clear or restore.",
+      );
+      return;
+    }
+    new BackupRestoreModal(
+      this.app,
+      entries,
+      backupLogHash(this.settings.transportLogPath),
+      (entry) => {
+        void this.restoreBackup(entry);
+      },
+    ).open();
+  }
+
+  private async restoreBackup(entry: BackupEntry): Promise<void> {
+    const stats = this.transport.stats();
+    if (!stats.sinkOpen || !stats.loaded) {
+      new Notice(
+        "Synqra Relay: open or reopen the transport view and wait for it to load before restoring.",
+      );
+      return;
+    }
+
+    let text: string | null;
+    try {
+      text = await this.backups.read(entry.name);
+    } catch (error) {
+      this.logger.error("reading a local backup failed", error);
+      new Notice("Synqra Relay: could not read that backup.");
+      return;
+    }
+    if (text === null) {
+      new Notice("Synqra Relay: that backup is no longer there.");
+      return;
+    }
+
+    let result: RestoreResult;
+    try {
+      result = await this.transport.restore(text, {
+        beforeReplace: async (current) => {
+          await this.backups.create(
+            current,
+            this.settings.transportLogPath,
+            "restore",
+          );
+        },
+      });
+    } catch (error) {
+      this.logger.error("restoring the transport log failed", error);
+      new Notice(
+        "Synqra Relay: could not restore the log. See the developer console.",
+      );
+      return;
+    }
+
+    switch (result.outcome) {
+      case "restored": {
+        const skipped =
+          result.skipped > 0
+            ? ` ${result.skipped} unreadable backup line(s) were skipped.`
+            : "";
+        new Notice(
+          `Synqra Relay: merged ${result.added} record(s) from the backup into the log; the current log was kept.${skipped}`,
+          8000,
+        );
+        this.updateStatus();
+        return;
+      }
+      case "already-present": {
+        const skipped =
+          result.skipped > 0
+            ? ` ${result.skipped} unreadable backup line(s) were skipped.`
+            : "";
+        new Notice(
+          `Synqra Relay: the log already contains every usable record in that backup.${skipped}`,
+        );
+        return;
+      }
+      case "unreadable":
+        new Notice(
+          `Synqra Relay: that backup has no readable records; ${result.skipped} unreadable line(s) were skipped. The log was not changed.`,
+          8000,
+        );
+        return;
+      case "busy":
+        new Notice(
+          "Synqra Relay: the log is still settling. Try the restore again in a moment.",
+        );
+        return;
+      case "unavailable":
+        new Notice(
+          "Synqra Relay: open or reopen the transport view and wait for it to load before restoring.",
+        );
+        return;
+      case "backup-failed":
+        new Notice(
+          "Synqra Relay: could not write the pre-restore backup, so the log was not changed.",
+        );
+        return;
+      case "rolled-back":
+        new Notice(
+          "Synqra Relay: the restored log did not verify; the previous log was restored.",
+        );
+        return;
+      case "rollback-failed":
+        new Notice(
+          "Synqra Relay: the restore failed and the rollback could not be verified. The backup is still on disk; reload Obsidian and inspect the log.",
+          15000,
+        );
+        return;
+    }
   }
 
   private async start(): Promise<void> {

@@ -10,17 +10,28 @@ export interface Settings {
   openTransportOnStart: boolean;
   showStatusBar: boolean;
   /**
-   * Compact the log once the last Excalidraw pane closes. Only this device's
-   * panes can be observed; the setting is documented with that limit.
+   * Compact the log once the last Excalidraw pane closes. Off by default:
+   * a clear rewrites the shared log and can replace another device's unsent
+   * edits, and only this device's panes can be observed.
    */
   clearLogWhenIdle: boolean;
+  /** Schema version, so a pre-backup configuration can opt in again. */
+  settingsVersion: number;
 }
+
+/**
+ * 2 made auto-clear opt-in and added local backups. A stored version 1 (or an
+ * object without a version) had auto-clear on by default, so it is disabled
+ * once instead of silently keeping a background rewrite the user never chose.
+ */
+export const SETTINGS_VERSION = 2;
 
 export const DEFAULT_SETTINGS: Settings = {
   transportLogPath: "synqra-relay-log.md",
   openTransportOnStart: true,
   showStatusBar: true,
-  clearLogWhenIdle: true,
+  clearLogWhenIdle: false,
+  settingsVersion: SETTINGS_VERSION,
 };
 
 /**
@@ -41,6 +52,7 @@ export function normalizeLogPath(value: string): string {
 
 export function normalizeSettings(raw: unknown): Settings {
   const record = isRecord(raw) ? raw : {};
+  const version = settingsVersionOf(raw) ?? 1;
   return {
     transportLogPath:
       typeof record.transportLogPath === "string"
@@ -55,8 +67,18 @@ export function normalizeSettings(raw: unknown): Settings {
         ? record.showStatusBar
         : DEFAULT_SETTINGS.showStatusBar,
     clearLogWhenIdle:
-      typeof record.clearLogWhenIdle === "boolean"
-        ? record.clearLogWhenIdle
-        : DEFAULT_SETTINGS.clearLogWhenIdle,
+      version >= SETTINGS_VERSION && record.clearLogWhenIdle === true,
+    settingsVersion: SETTINGS_VERSION,
   };
+}
+
+/** Stored schema version; null when nothing has been saved yet. */
+export function settingsVersionOf(raw: unknown): number | null {
+  if (!isRecord(raw)) return null;
+  return typeof raw.settingsVersion === "number" ? raw.settingsVersion : 1;
+}
+
+/** True when the old default had left auto-clear on in stored settings. */
+export function autoClearWasEnabled(raw: unknown): boolean {
+  return isRecord(raw) && raw.clearLogWhenIdle === true;
 }

@@ -1,5 +1,10 @@
 import * as Y from "yjs";
-import { buildCompactedLog, type CompactableDoc } from "./LogCompaction";
+import { mergeLogText } from "./CompactionBackup";
+import {
+  buildCompactedLog,
+  verifyCompactedLog,
+  type CompactableDoc,
+} from "./LogCompaction";
 import {
   encodeLine,
   encodeUpdate,
@@ -27,7 +32,49 @@ export type CompactionOutcome =
   | "compacted"
   | "already-compact"
   | "busy"
-  | "unavailable";
+  | "unavailable"
+  | "backup-failed"
+  | "verification-failed"
+  | "rolled-back"
+  | "rollback-failed";
+
+export interface CompactionOptions {
+  /**
+   * Receives the current log text and must resolve only after a verified copy
+   * is stored. Throwing aborts before anything is replaced.
+   */
+  beforeReplace?: (original: string) => Promise<void>;
+}
+
+export type RestoreOutcome =
+  | "restored"
+  | "already-present"
+  /** The backup has no record that can be applied. */
+  | "unreadable"
+  | "busy"
+  | "unavailable"
+  | "backup-failed"
+  | "rolled-back"
+  | "rollback-failed";
+
+export interface RestoreOptions {
+  /** Same contract as `CompactionOptions.beforeReplace`. */
+  beforeReplace?: (current: string) => Promise<void>;
+}
+
+export interface RestoreResult {
+  outcome: RestoreOutcome;
+  /** Valid backup records appended to the log. */
+  added: number;
+  /** Unreadable backup lines that could not be restored. */
+  skipped: number;
+}
+
+type ReplacementOutcome =
+  | "replaced"
+  | "unavailable"
+  | "rolled-back"
+  | "rollback-failed";
 
 export interface TransportStats {
   docs: number;
@@ -119,38 +166,113 @@ export class RelayTransport {
   /**
    * Replace the append-only log with one full-state line per document.
    *
-   * Returns false when the view is closed or still loading, when a line is
-   * pending or unconfirmed (rewriting then could overwrite it), or when the
-   * log already equals the compacted text. The documents themselves are not
-   * touched, so appends continue from their current state.
+   * The snapshot is verified against the live documents before anything is
+   * touched, then the caller's backup hook runs. The replacement is verified
+   * too: if the sink does not hold exactly the compacted text, the previous
+   * text is put back and checked. Documents are not touched, so appends
+   * continue from their current state.
    */
-  compact(): CompactionOutcome {
+  async compact(options: CompactionOptions = {}): Promise<CompactionOutcome> {
     const sink = this.sink;
     if (this.destroyed || !sink || !this.loaded) return "unavailable";
-    if (this.pending.size > 0 || this.outbox.length > 0) return "busy";
-    if (this.unconfirmed.size > 0) return "busy";
+    if (this.hasInFlight()) return "busy";
 
-    const compacted = buildCompactedLog(this.documents());
-    if (compacted.text === sink.text()) return "already-compact";
-
-    if (!sink.replace(compacted.text)) return "unavailable";
-    this.lastText = compacted.text;
-    this.lineCount = compacted.records.length;
-    this.skipped = 0;
-    this.corrupt.clear();
-
-    // The snapshot lines are our own state. Mark them seen so Relay's echo
-    // does not count them as remote updates applied from the log.
-    this.seen.clear();
-    for (const record of compacted.records) {
-      let seen = this.seen.get(record.docId);
-      if (!seen) {
-        seen = new Set<string>();
-        this.seen.set(record.docId, seen);
-      }
-      seen.add(record.key);
+    const original = this.readText(sink);
+    if (original === null) return "unavailable";
+    if (buildCompactedLog(this.documents()).text === original) {
+      return "already-compact";
     }
+
+    if (options.beforeReplace) {
+      try {
+        await options.beforeReplace(original);
+      } catch {
+        return "backup-failed";
+      }
+    }
+
+    // The backup cost a disk round trip; a stroke or a remote line may have
+    // arrived meanwhile. Replacing then would drop it from the shared text.
+    if (this.destroyed || this.sink !== sink || !this.loaded) {
+      return "unavailable";
+    }
+    if (this.hasInFlight() || this.readText(sink) !== original) return "busy";
+
+    // Rebuild from the documents as they are now. A remote update can arrive
+    // during the backup and its line can then be removed by a resync; the
+    // update is still in the documents, so the snapshot must include it.
+    const docs = this.documents();
+    const compacted = buildCompactedLog(docs);
+    if (!verifyCompactedLog(compacted.records, docs)) {
+      return "verification-failed";
+    }
+    if (compacted.text === original) return "already-compact";
+
+    const replacement = this.replaceVerified(sink, original, compacted.text);
+    if (replacement !== "replaced") return replacement;
+
+    this.recordCompaction(compacted.records, compacted.text);
     return "compacted";
+  }
+
+  /**
+   * Merge a local backup into the open log.
+   *
+   * Only records the current log lacks are appended, so the current text and
+   * another device's newer history are kept. The appended records are applied
+   * to the in-memory drawings immediately; Relay's echo is deduplicated.
+   */
+  async restore(
+    backupText: string,
+    options: RestoreOptions = {},
+  ): Promise<RestoreResult> {
+    const sink = this.sink;
+    if (this.destroyed || !sink || !this.loaded) {
+      return { outcome: "unavailable", added: 0, skipped: 0 };
+    }
+    if (this.hasInFlight()) return { outcome: "busy", added: 0, skipped: 0 };
+
+    const current = this.readText(sink);
+    if (current === null) {
+      return { outcome: "unavailable", added: 0, skipped: 0 };
+    }
+    const merged = mergeLogText(current, backupText);
+    if (merged.added === 0) {
+      return {
+        outcome:
+          merged.usable === 0 && merged.skipped > 0
+            ? "unreadable"
+            : "already-present",
+        added: 0,
+        skipped: merged.skipped,
+      };
+    }
+
+    if (options.beforeReplace) {
+      try {
+        await options.beforeReplace(current);
+      } catch {
+        return {
+          outcome: "backup-failed",
+          added: 0,
+          skipped: merged.skipped,
+        };
+      }
+    }
+    if (this.destroyed || this.sink !== sink || !this.loaded) {
+      return { outcome: "unavailable", added: 0, skipped: merged.skipped };
+    }
+    if (this.hasInFlight() || this.readText(sink) !== current) {
+      return { outcome: "busy", added: 0, skipped: merged.skipped };
+    }
+
+    const replacement = this.replaceVerified(sink, current, merged.text);
+    if (replacement !== "replaced") {
+      return { outcome: replacement, added: 0, skipped: merged.skipped };
+    }
+
+    this.ingest(merged.text, false);
+    return { outcome: "restored", added: merged.added, skipped: merged.skipped };
   }
 
   getDoc(path: string): DocHandle {
@@ -431,6 +553,79 @@ export class RelayTransport {
       this.pending.set(path, [update]);
     }
     if (this.sink) this.scheduleFlush();
+  }
+
+  private hasInFlight(): boolean {
+    return (
+      this.pending.size > 0 ||
+      this.outbox.length > 0 ||
+      this.unconfirmed.size > 0
+    );
+  }
+
+  /** Read the sink defensively: a view can be unreadable while it saves. */
+  private readText(sink: TransportSink): string | null {
+    try {
+      return sink.text();
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Replace the whole text and prove the result. A sink can write and then
+   * throw, so success is decided by the text, never by the return value.
+   */
+  private replaceVerified(
+    sink: TransportSink,
+    original: string,
+    next: string,
+  ): ReplacementOutcome {
+    try {
+      sink.replace(next);
+    } catch {
+      // Inspect the text below: the view may have written before throwing.
+    }
+    const text = this.readText(sink);
+    if (text === next) return "replaced";
+    if (text === original) return "unavailable";
+    return this.rollback(sink, original) ? "rolled-back" : "rollback-failed";
+  }
+
+  /** Put the pre-replacement text back and prove the sink holds it. */
+  private rollback(sink: TransportSink, original: string): boolean {
+    try {
+      sink.replace(original);
+    } catch {
+      // The text check below is the actual verification.
+    }
+    try {
+      return sink.text() === original;
+    } catch {
+      return false;
+    }
+  }
+
+  private recordCompaction(
+    records: readonly LogRecord[],
+    text: string,
+  ): void {
+    this.lastText = text;
+    this.lineCount = records.length;
+    this.skipped = 0;
+    this.corrupt.clear();
+
+    // The snapshot lines are our own state. Mark them seen so Relay's echo
+    // does not count them as remote updates applied from the log.
+    this.seen.clear();
+    for (const record of records) {
+      let seen = this.seen.get(record.docId);
+      if (!seen) {
+        seen = new Set<string>();
+        this.seen.set(record.docId, seen);
+      }
+      seen.add(record.key);
+    }
   }
 
   private scheduleFlush(): void {

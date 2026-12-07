@@ -49,6 +49,60 @@ class AlwaysDropSink extends MemorySink {
   }
 }
 
+/** Writes part of a replacement, then throws once, like a failed save. */
+class PartialThrowSink extends MemorySink {
+  private failed = false;
+
+  override replace(text: string): boolean {
+    if (!this.failed) {
+      this.failed = true;
+      this.content = text.slice(0, Math.min(10, text.length));
+      throw new Error("write failed");
+    }
+    this.content = text;
+    return true;
+  }
+}
+
+/** Writes the replacement, then cannot be read back once. */
+class ThrowingTextSink extends MemorySink {
+  private replaced = false;
+  private threw = false;
+
+  override replace(text: string): boolean {
+    this.replaced = true;
+    return super.replace(text);
+  }
+
+  override text(): string {
+    if (this.replaced && !this.threw) {
+      this.threw = true;
+      throw new Error("text unavailable");
+    }
+    return super.text();
+  }
+}
+
+/** Acknowledges a replacement but stores different text for a while. */
+class TamperSink extends MemorySink {
+  private tampersLeft: number;
+
+  constructor(tampers = 1) {
+    super();
+    this.tampersLeft = tampers;
+  }
+
+  override replace(text: string): boolean {
+    if (this.tampersLeft > 0) {
+      this.tampersLeft -= 1;
+      this.content = `${text}<!--tampered-->`;
+    } else {
+      this.content = text;
+    }
+    return true;
+  }
+}
+
 async function waitFor(
   check: () => boolean,
   timeoutMs = 2000,
@@ -213,7 +267,7 @@ describe("local updates", () => {
 });
 
 describe("compaction", () => {
-  test("replaces history with one full-state line and replays into a fresh log", () => {
+  test("replaces history with one full-state line and replays into a fresh log", async () => {
     const { transport, sink } = connected();
     transport.getDoc("compact.md").doc.getText("content").insert(0, "hello");
     transport.flushNow();
@@ -221,7 +275,7 @@ describe("compaction", () => {
     transport.ingest(sink.content, false);
     expect(transport.stats().lines).toBe(1);
 
-    expect(transport.compact()).toBe("compacted");
+    expect(await transport.compact()).toBe("compacted");
     expect(sink.content.startsWith(LOG_HEADER)).toBe(true);
     expect(parseLog(sink.content).records).toHaveLength(1);
     expect(transport.stats().lines).toBe(1);
@@ -234,24 +288,24 @@ describe("compaction", () => {
     ).toBe("hello");
   });
 
-  test("a second compaction of unchanged state is a no-op", () => {
+  test("a second compaction of unchanged state is a no-op", async () => {
     const { transport, sink } = connected();
     transport.getDoc("same.md").doc.getText("content").insert(0, "x");
     transport.flushNow();
     transport.ingest(sink.content, false);
 
-    expect(transport.compact()).toBe("compacted");
+    expect(await transport.compact()).toBe("compacted");
     const compacted = sink.content;
-    expect(transport.compact()).toBe("already-compact");
+    expect(await transport.compact()).toBe("already-compact");
     expect(sink.content).toBe(compacted);
   });
 
-  test("Relay's echo of the snapshot is not counted as a remote apply", () => {
+  test("Relay's echo of the snapshot is not counted as a remote apply", async () => {
     const { transport, sink } = connected();
     transport.getDoc("echo.md").doc.getText("content").insert(0, "x");
     transport.flushNow();
     transport.ingest(sink.content, false);
-    expect(transport.compact()).toBe("compacted");
+    expect(await transport.compact()).toBe("compacted");
     const applied = transport.stats().applied;
 
     transport.ingest(sink.content, false);
@@ -260,7 +314,7 @@ describe("compaction", () => {
     expect(transport.stats().lines).toBe(1);
   });
 
-  test("refuses while a local line is unconfirmed", () => {
+  test("refuses while a local line is unconfirmed", async () => {
     const transport = new RelayTransport(0, 60_000);
     const sink = new MemorySink();
     transport.setSink(sink);
@@ -270,7 +324,336 @@ describe("compaction", () => {
     transport.getDoc("busy.md").doc.getText("content").insert(0, "x");
     transport.flushNow();
 
-    expect(transport.compact()).toBe("busy");
+    expect(await transport.compact()).toBe("busy");
+    transport.destroy();
+  });
+
+  test("backs up the pre-clear text before replacing it", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("backup.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+    const seen: { value: string | null } = { value: null };
+
+    const outcome = await transport.compact({
+      beforeReplace: async (original) => {
+        seen.value = original;
+      },
+    });
+
+    expect(outcome).toBe("compacted");
+    expect(seen.value).toBe(before);
+  });
+
+  test("a failed backup aborts without touching the log", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("unbacked.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+    const lines = transport.stats().lines;
+
+    const outcome = await transport.compact({
+      beforeReplace: async () => {
+        throw new Error("disk full");
+      },
+    });
+
+    expect(outcome).toBe("backup-failed");
+    expect(sink.content).toBe(before);
+    expect(transport.stats().lines).toBe(lines);
+  });
+
+  test("a stroke that arrives during the backup cancels the clear", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("during.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+
+    const outcome = await transport.compact({
+      beforeReplace: async () => {
+        transport.getDoc("late.md").text.insert(0, "late");
+      },
+    });
+
+    expect(outcome).toBe("busy");
+    expect(sink.content).toBe(before);
+    transport.destroy();
+  });
+
+  test("a remote line that arrives during the backup cancels the clear", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("during-remote.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+
+    const remote = new Y.Doc();
+    const updates: Uint8Array[] = [];
+    remote.on("update", (update: Uint8Array) => {
+      updates.push(update);
+    });
+    remote.getMap<string>("elements").set("remote", "1");
+    const remoteLine = encodeLine("remote.md", updates[0]!);
+
+    const outcome = await transport.compact({
+      beforeReplace: async () => {
+        sink.append(remoteLine);
+        transport.ingest(sink.content, false);
+      },
+    });
+
+    expect(outcome).toBe("busy");
+    expect(sink.content).toContain(remoteLine);
+    expect(transport.getDoc("remote.md").doc.getMap("elements").get("remote")).toBe(
+      "1",
+    );
+    transport.destroy();
+  });
+
+  test("a replacement that throws after writing is rolled back", async () => {
+    const transport = new RelayTransport(0, 5);
+    const sink = new PartialThrowSink();
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+    transport.getDoc("throw.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+
+    expect(await transport.compact()).toBe("rolled-back");
+    expect(sink.content).toBe(before);
+    transport.destroy();
+  });
+
+  test("a document that arrives during the backup survives a text resync", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("local.md").text.insert(0, "local");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+
+    const remote = new Y.Doc();
+    const updates: Uint8Array[] = [];
+    remote.on("update", (update: Uint8Array) => {
+      updates.push(update);
+    });
+    remote.getMap<string>("elements").set("remote", "1");
+    const remoteLine = encodeLine("remote.md", updates[0]!);
+
+    const outcome = await transport.compact({
+      beforeReplace: async () => {
+        sink.append(remoteLine);
+        transport.ingest(sink.content, false);
+        // Relay's resync removes the line the backup did not see.
+        sink.content = before;
+      },
+    });
+
+    expect(outcome).toBe("compacted");
+    expect(
+      parseLog(sink.content)
+        .records.map((record) => record.docId)
+        .sort(),
+    ).toEqual(["local.md", "remote.md"]);
+
+    const reader = connected();
+    reader.transport.ingest(sink.content, true);
+    expect(
+      reader.transport
+        .getDoc("remote.md")
+        .doc.getMap("elements")
+        .get("remote"),
+    ).toBe("1");
+    expect(reader.transport.getDoc("local.md").text.toString()).toBe("local");
+  });
+
+  test("a view that cannot be read after the write is rolled back", async () => {
+    const transport = new RelayTransport(0, 5);
+    const sink = new ThrowingTextSink();
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+    transport.getDoc("unreadable.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+
+    expect(await transport.compact()).toBe("rolled-back");
+    expect(sink.content).toBe(before);
+    transport.destroy();
+  });
+
+  test("a replacement that does not verify is rolled back", async () => {
+    const transport = new RelayTransport(0, 5);
+    const sink = new TamperSink(1);
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+    transport.getDoc("rollback.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+
+    expect(await transport.compact()).toBe("rolled-back");
+    expect(sink.content).toBe(before);
+    transport.destroy();
+  });
+
+  test("a sink that keeps corrupting reports rollback-failed", async () => {
+    const transport = new RelayTransport(0, 5);
+    const sink = new TamperSink(Number.POSITIVE_INFINITY);
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+    transport.getDoc("hopeless.md").text.insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+
+    expect(await transport.compact()).toBe("rollback-failed");
+    transport.destroy();
+  });
+});
+
+describe("restore", () => {
+  function backupText(docId: string, value: string): string {
+    const doc = new Y.Doc();
+    doc.getText("content").insert(0, value);
+    return `${LOG_HEADER}\n${encodeLine(docId, Y.encodeStateAsUpdate(doc))}\n`;
+  }
+
+  test("merges missing records and applies them to the open drawings", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("current.md").text.insert(0, "current");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+
+    const result = await transport.restore(backupText("old.md", "restored"));
+
+    expect(result.outcome).toBe("restored");
+    expect(result.added).toBe(1);
+    expect(sink.content.startsWith(before)).toBe(true);
+    expect(parseLog(sink.content).records).toHaveLength(2);
+    expect(transport.getDoc("old.md").text.toString()).toBe("restored");
+    expect(transport.getDoc("current.md").text.toString()).toBe("current");
+    expect(transport.stats().lines).toBe(2);
+    // Restored records are remote updates, not local appends.
+    expect(transport.stats().pending).toBe(0);
+  });
+
+  test("a backup with unusable Yjs bytes is not appended", async () => {
+    const { transport, sink } = connected();
+    const before = sink.content;
+    const bad = `${LOG_HEADER}\n${encodeLine(
+      "bad.md",
+      new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
+    )}\n`;
+
+    const result = await transport.restore(bad);
+
+    expect(result.outcome).toBe("unreadable");
+    expect(result.added).toBe(0);
+    expect(result.skipped).toBe(1);
+    expect(sink.content).toBe(before);
+  });
+
+  test("a second restore of the same backup changes nothing", async () => {
+    const { transport, sink } = connected();
+    const backup = backupText("old.md", "once");
+
+    expect((await transport.restore(backup)).outcome).toBe("restored");
+    const once = sink.content;
+    expect((await transport.restore(backup)).outcome).toBe("already-present");
+    expect(sink.content).toBe(once);
+  });
+
+  test("backs up the current log before restoring", async () => {
+    const { transport, sink } = connected();
+    transport.getDoc("current.md").text.insert(0, "current");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    const before = sink.content;
+    const seen: { value: string | null } = { value: null };
+
+    const result = await transport.restore(backupText("old.md", "restored"), {
+      beforeReplace: async (current) => {
+        seen.value = current;
+      },
+    });
+
+    expect(result.outcome).toBe("restored");
+    expect(seen.value).toBe(before);
+  });
+
+  test("a remote line that arrives during the backup cancels the restore", async () => {
+    const { transport, sink } = connected();
+    const before = sink.content;
+    const remote = new Y.Doc();
+    const updates: Uint8Array[] = [];
+    remote.on("update", (update: Uint8Array) => {
+      updates.push(update);
+    });
+    remote.getMap<string>("elements").set("remote", "1");
+    const remoteLine = encodeLine("remote.md", updates[0]!);
+
+    const result = await transport.restore(backupText("old.md", "restored"), {
+      beforeReplace: async () => {
+        sink.append(remoteLine);
+        transport.ingest(sink.content, false);
+      },
+    });
+
+    expect(result.outcome).toBe("busy");
+    expect(sink.content).toBe(`${before}${remoteLine}\n`);
+    expect(parseLog(sink.content).records).toHaveLength(1);
+    transport.destroy();
+  });
+
+  test("a restore that throws after writing is rolled back", async () => {
+    const transport = new RelayTransport(0, 5);
+    const sink = new PartialThrowSink();
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+
+    const result = await transport.restore(backupText("old.md", "x"));
+
+    expect(result.outcome).toBe("rolled-back");
+    expect(sink.content).toBe("");
+    transport.destroy();
+  });
+
+  test("a failed pre-restore backup leaves the log untouched", async () => {
+    const { transport, sink } = connected();
+    const before = sink.content;
+
+    const result = await transport.restore(backupText("old.md", "x"), {
+      beforeReplace: async () => {
+        throw new Error("read only");
+      },
+    });
+
+    expect(result.outcome).toBe("backup-failed");
+    expect(sink.content).toBe(before);
+  });
+
+  test("refuses while a local line is unconfirmed", async () => {
+    const transport = new RelayTransport(0, 60_000);
+    const sink = new MemorySink();
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+    transport.getDoc("busy.md").text.insert(0, "x");
+    transport.flushNow();
+    const before = sink.content;
+
+    expect((await transport.restore(backupText("old.md", "x"))).outcome).toBe(
+      "busy",
+    );
+    expect(sink.content).toBe(before);
     transport.destroy();
   });
 });

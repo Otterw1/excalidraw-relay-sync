@@ -116,10 +116,12 @@ Use the counters to see which leg is slow:
   Relay did not attach the view or is offline; see the failure table.
 
 The log grows with every batch, and so does the text Relay diffs and sends. A
-long session is slower than a fresh log. The plugin compacts the log to one
+long session is slower than a fresh log. The plugin can compact the log to one
 full-state line per drawing a few seconds after the last Excalidraw pane closes
-(default on), and **Synqra Relay: Clear transport log** forces the same rewrite
-at any time.
+(**Clear log when no drawing is open**, off by default), and **Synqra Relay:
+Clear transport log** forces the same rewrite at any time. A verified local
+backup is written before either, and a rewrite that does not verify is rolled
+back.
 
 ## Requirements
 
@@ -190,7 +192,7 @@ A view that has not loaded its file yet, or whose content was cleared for a
 file switch, is never allowed to overwrite the log. An early close or a plugin
 reload therefore cannot replace a full log with an empty one.
 
-### Log size and clearing
+### Log size, clearing and backups
 
 Every batched update appends a line, so the text Relay diffs grows with the
 session. Compaction replaces that history with the transport header plus one
@@ -199,23 +201,54 @@ already has the history applies the snapshot as a no-op; a client that starts
 from the compacted text rebuilds the same elements. Drawing files are not
 touched.
 
-- **Clear log when no drawing is open** (default on) runs a compaction three
-  seconds after the last Excalidraw pane on this device closes. It only runs
-  after a drawing has been opened in this session, so startup cannot rewrite
-  the log before Relay has merged it. It is skipped while a line is
-  unconfirmed or the transport view is closed.
-- **Synqra Relay: Clear transport log** and the **Clear log** button in
-  settings run the same compaction immediately. The transport view must be
-  open and loaded.
-- **Other devices cannot be observed.** If another client still has a drawing
-  open, its unsent history can be replaced by this device's snapshot. Compact
-  when the other clients are idle, or turn the automatic toggle off while a
-  multi-device session is running.
+A clear rewrites a shared document, so it is deliberately conservative:
+
+- **Clear log when no drawing is open** is **off by default**. When enabled, it
+  runs three seconds after the last Excalidraw pane on this device closes, only
+  after a drawing has been opened this session. It is skipped while a line is
+  unconfirmed or the transport view is closed or still loading. Turning it on
+  asks for confirmation.
+- Before anything is replaced, the whole log is written to a local backup under
+  `<config>/plugins/synqra-relay/backups/` and read back byte for byte. If that
+  verification fails, the clear does not happen.
+- The compacted text is verified against the live Yjs documents: each snapshot
+  line is replayed into a fresh document and its state vector must equal the
+  source. If the view does not hold exactly the compacted text after the
+  replacement, the previous text is put back and checked. When even that
+  rollback cannot be verified, the plugin says so and points to **Restore from
+  backup**.
+- A local stroke or any change to the view text while the backup is being
+  written cancels the clear. A remote update whose line a resync removes is
+  still kept, because the snapshot is rebuilt from the drawings after the
+  backup rather than from the pre-backup text.
+- **Synqra Relay: Clear transport log** and the **Clear log** button run the
+  same sequence immediately. The transport view must be open and loaded.
+- Five backups per source log are kept, newest first. They live in this
+  plugin's configuration folder, not in a Relay-shared folder, so Relay neither
+  syncs nor sees them. They are plain text, like the log itself.
+
+**Restore is merge-aware.** It never writes a backup over the current log. It
+appends only the records the current log is missing, keeps the current text as
+a prefix (Relay sees an insertion), writes a pre-restore backup first, and
+applies the appended records to the open drawings immediately. Run **Synqra
+Relay: Restore transport log from backup** or use **Restore from backup** in
+settings; the chooser lists the timestamp, reason, record count and size, and
+marks a copy taken from a different log path as **from a different log path**.
+Such a merge adds that log's old drawing state to this one, so use it only to
+recover that log. A restore is refused while a line is unconfirmed, just like a
+clear.
+
+**Other devices still cannot be observed.** Default-off is the multi-device
+protection: a deliberate clear is your statement that the other clients are
+idle. Local backups make a mistaken clear recoverable on this device, but they
+cannot recover an edit that existed only in another device's unsent Relay
+buffer. A full multi-device compaction protocol (epochs and acknowledgements)
+is future work, not part of this release.
 
 A compaction does not shrink the drawing files and does not remove elements:
 the current scene and its tombstones stay in the snapshot. It does remove the
-append-only history, so an old log cannot be replayed to recover a change that
-never reached a drawing file.
+append-only history, so even a restored backup cannot bring back a change that
+never reached a drawing file or another device.
 
 ## Two-client test checklist
 
@@ -405,7 +438,7 @@ enough: Relay's file sync can produce that without this plugin.
 | The canvas changes but `Applied updates` does not | Relay's normal file sync, not this plugin | Do not count it. Repeat T1 and watch `Applied updates`. |
 | `Unreadable lines` rises | A log line is malformed or its Yjs bytes are unusable | Do not edit the log. With all clients closed, delete and recreate it; saved drawings are unaffected, live session state is lost. |
 | `Data lines` differ after 10 s | Relay is not merging the transport text | Check Relay login, folder connection and that B's view is on the same path. Stop until this converges. |
-| The log grows quickly | Expected between compactions: one line per batched update | Run **Clear transport log** after closing the drawings, or leave **Clear log when no drawing is open** on to compact after the last pane closes. |
+| The log grows quickly | Expected between compactions: one line per batched update | Run **Clear transport log** after closing the drawings, or enable **Clear log when no drawing is open** to compact after the last pane closes. |
 
 ### 5. What to report after the run
 
@@ -427,10 +460,13 @@ Without these, a "works" report cannot be separated from Relay's file sync.
 | Transport log file | `synqra-relay-log.md` | Markdown file carrying the Yjs log. Type a path or pick a vault folder from the suggestions; it must be in a shared folder. |
 | Open transport view on startup | on | Opens the sidebar view Relay drives. |
 | Show status bar | on | Shows `Synqra Relay: log open/...`; it never claims that Relay attached. |
-| Clear log when no drawing is open | on | Compacts the log three seconds after the last Excalidraw pane closes, once a drawing has been opened this session. Skips unconfirmed lines and a closed view. |
+| Clear log when no drawing is open | **off** | Compacts the log three seconds after the last Excalidraw pane closes, once a drawing has been opened this session. Off for multi-device safety; enabling asks for confirmation. A verified local backup is written first. |
 
-Commands: **Synqra Relay: Open transport view**, **Show diagnostics**, and
-**Clear transport log**. The settings tab has the same **Clear log** button.
+Commands: **Synqra Relay: Open transport view**, **Show diagnostics**,
+**Clear transport log**, and **Restore transport log from backup**. The
+settings tab has the same **Clear log** button and a **Restore from backup**
+chooser. Backups are stored under
+`<config>/plugins/synqra-relay/backups/`; the newest five per log are kept.
 
 ## Limits and risks
 
@@ -440,12 +476,23 @@ Commands: **Synqra Relay: Open transport view**, **Show diagnostics**, and
   shared folder, it saves locally and syncs nothing.
 - **The log grows until it is compacted.** Every batched update appends a
   line. Compaction replaces the history with one full-state line per drawing,
-  keeping the current scene and its tombstones. It runs by default three
-  seconds after the last Excalidraw pane on this device closes, and on demand
-  through **Clear transport log**. It cannot see other devices: if another
-  client is mid-session, its unsent history can be replaced by this device's
-  snapshot, so compact when the other clients are idle. The append-only
-  history is discarded; the drawing files are unchanged.
+  keeping the current scene and its tombstones. It is opt-in (**Clear log when
+  no drawing is open** is off by default) and available on demand through
+  **Clear transport log**. It cannot see other devices: if another client is
+  mid-session, its unsent history can be replaced by this device's snapshot, so
+  clear when the other clients are idle. Every clear writes and verifies a
+  local backup, verifies the compacted text against the live documents, and
+  rolls back when the view does not hold it. The append-only history is
+  discarded; the drawing files are unchanged.
+- **Backups are local to this device.** They are written to the plugin's
+  configuration folder and are not synced. They protect against a bad clear or
+  restore, not against losing the device: a change that existed only in the log
+  and never reached a drawing file is still gone if the device is lost. Five
+  per source log are kept.
+- **Restore validation runs on the main thread.** Every candidate backup record
+  is applied to a scratch Yjs document, then the appended records are replayed
+  into the live drawings. A very large backup can briefly freeze Obsidian, so
+  restore when the vault is idle.
 - **Every drawing in the log is materialized as a Y.Doc when the log loads,
   and stays for the session.** A log with many large drawings uses memory in
   proportion; reset the file and reload Obsidian to release it. Keeping the
@@ -531,14 +578,18 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 166 tests cover the log codec, transport batching, full replay and
+The 210 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings
-normalization, diagnostics text, moved-log detection, the moved-log vault
-lookup, full-state log compaction with tombstone round-trips, and the idle
-clear scheduler (closed, loading, ready, busy, bounded retries and
-cancellation). The binding suite uses a fake Obsidian module, a virtual
+normalization and migration, diagnostics text, moved-log detection, the
+moved-log vault lookup, full-state log compaction with tombstone round-trips,
+compaction verification and rollback (including a view that writes and then
+throws or becomes unreadable), the resync race during backup, rejection of
+unusable backup records, backup creation/verification/retention per source
+log, the vault-adapter backup seam, merge-aware restore, the restore and clear
+guards for in-flight or newly arrived lines, and the idle clear scheduler
+(closed, loading, ready, busy, bounded retries and cancellation). The binding suite uses a fake Obsidian module, a virtual
 window/timer clock and a fake Excalidraw API to exercise microtask coalescing,
 pointer-up suppression, keep-bound lifetime and teardown. The view suite uses a
 fake `TextFileView` to prove an unloaded, cleared or switched view cannot save
@@ -547,8 +598,9 @@ and create, including a moved log that disappears mid-flow. They still do not
 cover the real Obsidian view lifecycle, the folder picker or Relay.
 
 Tests live in `tests/` at the repository root; `bun test` runs the whole suite.
-For a short manual check of the path picker, **Clear transport log** and the
-idle auto-clear, see [docs/smoke-test.md](docs/smoke-test.md).
+For a short manual check of the path picker, **Clear transport log**, the
+opt-in idle auto-clear and backup restore, see
+[docs/smoke-test.md](docs/smoke-test.md).
 
 ## License
 

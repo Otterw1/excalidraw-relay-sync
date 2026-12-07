@@ -48,3 +48,49 @@ export function buildCompactedLog(
   const text = `${lines.join("\n")}\n`;
   return { text, records };
 }
+
+function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    if (left[index] !== right[index]) return false;
+  }
+  return true;
+}
+
+/**
+ * Prove that the records rebuild every document's struct state before the log
+ * is replaced. A snapshot that cannot be replayed into an equal state vector
+ * (a truncated update, a record attributed to the wrong drawing) must never
+ * reach the shared log, even when a local backup exists: the other device
+ * would replay it without knowing anything was lost.
+ */
+export function verifyCompactedLog(
+  records: readonly LogRecord[],
+  docs: readonly CompactableDoc[],
+): boolean {
+  const expected = new Map<string, Uint8Array>();
+  for (const { docId, doc } of docs) {
+    if (Y.encodeStateAsUpdate(doc).length <= EMPTY_UPDATE_BYTES) continue;
+    if (expected.has(docId)) return false;
+    expected.set(docId, Y.encodeStateVector(doc));
+  }
+  if (expected.size !== records.length) return false;
+
+  const covered = new Set<string>();
+  for (const record of records) {
+    const state = expected.get(record.docId);
+    if (!state || covered.has(record.docId)) return false;
+
+    const target = new Y.Doc({ gc: true });
+    try {
+      Y.applyUpdate(target, record.update);
+      if (!bytesEqual(state, Y.encodeStateVector(target))) return false;
+    } catch {
+      return false;
+    } finally {
+      target.destroy();
+    }
+    covered.add(record.docId);
+  }
+  return covered.size === expected.size;
+}

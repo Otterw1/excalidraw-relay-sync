@@ -85,9 +85,16 @@ describe("diagnosticsText", () => {
       dropped: 0,
       pending: 0,
       clearLogWhenIdle: true,
+      backupCount: 2,
+      backupLatest: "2026-12-07 12:03:04 (before a clear, 4 records)",
+      backupFolder: ".obsidian/plugins/synqra-relay/backups",
     });
     expect(text).toContain("API: available");
     expect(text).toContain("not verified by this panel");
+    expect(text).toContain("Auto-clear: on (enabled in settings)");
+    expect(text).toContain("Backups: 2 local for this log");
+    expect(text).toContain("Latest backup: 2026-12-07 12:03:04");
+    expect(text).toContain("before a clear");
   });
 
   test("reports an unavailable API", () => {
@@ -108,7 +115,13 @@ describe("diagnosticsText", () => {
       dropped: 0,
       pending: 0,
       clearLogWhenIdle: false,
+      backupCount: 0,
+      backupLatest: null,
+      backupFolder: ".obsidian/plugins/synqra-relay/backups",
     });
     expect(text).toContain("not installed");
+    expect(text).toContain("Auto-clear: off (multi-device safe default)");
+    expect(text).toContain("Backups: 0 local for this log");
+    expect(text).toContain("Latest backup: none");
   });
 });

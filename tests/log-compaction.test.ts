@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import * as Y from "yjs";
-import { buildCompactedLog } from "../src/relay/LogCompaction";
+import {
+  buildCompactedLog,
+  verifyCompactedLog,
+} from "../src/relay/LogCompaction";
 import { LOG_HEADER, parseLog } from "../src/relay/RelayLogCodec";
 
 describe("buildCompactedLog", () => {
@@ -50,5 +53,61 @@ describe("buildCompactedLog", () => {
     expect(rebuilt.get("kept")).toBe("{\"id\":\"kept\"}");
     // Deletions travel as tombstones, so a removed key must stay removed.
     expect(rebuilt.has("deleted")).toBe(false);
+  });
+});
+
+describe("verifyCompactedLog", () => {
+  function scene(value: string): Y.Doc {
+    const doc = new Y.Doc({ gc: true });
+    const elements = doc.getMap<string>("excalidraw_elements");
+    elements.set("kept", value);
+    elements.set("deleted", value);
+    elements.delete("deleted");
+    return doc;
+  }
+
+  test("accepts records that rebuild every state vector", () => {
+    const docs = [
+      { docId: "one.md", doc: scene("one") },
+      { docId: "two.md", doc: scene("two") },
+      { docId: "empty.md", doc: new Y.Doc() },
+    ];
+    const compacted = buildCompactedLog(docs);
+
+    expect(verifyCompactedLog(compacted.records, docs)).toBe(true);
+  });
+
+  test("rejects a record attributed to the wrong drawing", () => {
+    const docs = [
+      { docId: "one.md", doc: scene("one") },
+      { docId: "two.md", doc: scene("two") },
+    ];
+    const compacted = buildCompactedLog(docs);
+    const swapped = compacted.records.map((record, index) => ({
+      ...record,
+      docId: index === 0 ? "two.md" : "one.md",
+    }));
+
+    expect(verifyCompactedLog(swapped, docs)).toBe(false);
+  });
+
+  test("rejects a missing record", () => {
+    const docs = [
+      { docId: "one.md", doc: scene("one") },
+      { docId: "two.md", doc: scene("two") },
+    ];
+
+    const compacted = buildCompactedLog(docs);
+    expect(verifyCompactedLog(compacted.records.slice(1), docs)).toBe(false);
+  });
+
+  test("rejects a repeated record instead of one drawing", () => {
+    const docs = [{ docId: "one.md", doc: scene("one") }];
+    const compacted = buildCompactedLog(docs);
+    const first = compacted.records[0];
+    expect(first).toBeDefined();
+    if (!first) return;
+
+    expect(verifyCompactedLog([first, first], docs)).toBe(false);
   });
 });

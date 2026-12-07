@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  autoClearWasEnabled,
   DEFAULT_SETTINGS,
   normalizeLogPath,
   normalizeSettings,
+  SETTINGS_VERSION,
+  settingsVersionOf,
 } from "../src/settings/Settings";
 
 describe("normalizeLogPath", () => {
@@ -52,6 +55,43 @@ describe("normalizeSettings", () => {
       openTransportOnStart: false,
       showStatusBar: false,
       clearLogWhenIdle: false,
+      settingsVersion: SETTINGS_VERSION,
     });
+  });
+
+  test("auto-clear is off by default for multi-device use", () => {
+    expect(DEFAULT_SETTINGS.clearLogWhenIdle).toBe(false);
+    expect(normalizeSettings({}).clearLogWhenIdle).toBe(false);
+  });
+
+  test("a pre-backup configuration does not inherit auto-clear", () => {
+    // Version 1 had auto-clear on by default; the user never chose it.
+    expect(normalizeSettings({ clearLogWhenIdle: true }).clearLogWhenIdle).toBe(
+      false,
+    );
+    expect(
+      normalizeSettings({ settingsVersion: 1, clearLogWhenIdle: true })
+        .clearLogWhenIdle,
+    ).toBe(false);
+  });
+
+  test("auto-clear stays on only after an explicit version 2 opt-in", () => {
+    const settings = normalizeSettings({
+      settingsVersion: SETTINGS_VERSION,
+      clearLogWhenIdle: true,
+    });
+    expect(settings.clearLogWhenIdle).toBe(true);
+  });
+
+  test("settingsVersionOf distinguishes a fresh install from stored data", () => {
+    expect(settingsVersionOf(null)).toBeNull();
+    expect(settingsVersionOf({})).toBe(1);
+    expect(settingsVersionOf({ settingsVersion: 2 })).toBe(2);
+  });
+
+  test("the migration notice is only needed when auto-clear was on", () => {
+    expect(autoClearWasEnabled(null)).toBe(false);
+    expect(autoClearWasEnabled({ clearLogWhenIdle: false })).toBe(false);
+    expect(autoClearWasEnabled({ clearLogWhenIdle: true })).toBe(true);
   });
 });

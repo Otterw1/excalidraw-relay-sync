@@ -15,6 +15,10 @@ export interface DiagnosticsInput {
   dropped: number;
   pending: number;
   clearLogWhenIdle: boolean;
+  backupCount: number;
+  /** `createdAt`, reason and record count of the newest local backup. */
+  backupLatest: string | null;
+  backupFolder: string;
 }
 
 export function diagnosticsText(input: DiagnosticsInput): string {
@@ -42,7 +46,14 @@ export function diagnosticsText(input: DiagnosticsInput): string {
     `  Retried lines: ${input.retries}`,
     `  Dropped lines: ${input.dropped}`,
     `  Drawings in log: ${input.docs}`,
-    `  Auto-clear: ${input.clearLogWhenIdle ? "when no drawing is open" : "off"}`,
+    `  Auto-clear: ${
+      input.clearLogWhenIdle
+        ? "on (enabled in settings)"
+        : "off (multi-device safe default)"
+    }`,
+    `  Backups: ${input.backupCount} local for this log`,
+    `  Latest backup: ${input.backupLatest ?? "none"}`,
+    `  Backup folder: ${input.backupFolder}`,
     "",
     "Mode",
     "  Excalidraw elements travel as Yjs updates inside one Relay-synced Markdown text view.",

@@ -7,6 +7,9 @@ import {
   type App,
 } from "obsidian";
 import type SynqraRelayPlugin from "../main";
+import { BACKUP_LIMIT } from "../relay/CompactionBackup";
+import { backupDirectory } from "../relay/VaultBackups";
+import { ConfirmModal } from "../ui/ConfirmModal";
 import { folderQuery } from "./folderQuery";
 import { folderSelectionPath } from "./folderSelection";
 import { DEFAULT_SETTINGS, normalizeLogPath } from "./Settings";
@@ -135,27 +138,42 @@ export class SettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName("Log size").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
-      text: "Every change appends a line. Compaction replaces that history with one full drawing state per document, so the file stays small without dropping the current scene. Only this device can be observed: if another device still has a drawing open, its in-flight history may be replaced by this device's snapshot. Compact when the other clients are idle.",
+      text: "Every change appends a line. Compaction replaces that history with one full drawing state per document, so the file stays small without dropping the current scene. It cannot see other devices: if another device still has a drawing open, its unsent history can be replaced by this device's snapshot. Every clear therefore writes and reads back a local backup first, verifies the new log against the live drawings, and rolls back if the rewrite does not verify. Compact when the other clients are idle.",
     });
 
     new Setting(containerEl)
       .setName("Clear log when no drawing is open")
       .setDesc(
-        "Runs the compaction a few seconds after the last Excalidraw pane on this device closes, but only after a drawing has been opened in this session. This avoids rewriting the log before Relay has merged it at startup. Skipped while a line is unconfirmed or the transport view is closed.",
+        "Off by default for multi-device use: a clear can replace another device's unsent edits. When enabled, it runs a few seconds after the last Excalidraw pane on this device closes, but only after a drawing has been opened in this session. A verified local backup is written first; a closed or loading view and unconfirmed lines are skipped.",
       )
       .addToggle((toggle) =>
         toggle
           .setValue(this.plugin.settings.clearLogWhenIdle)
           .onChange((value) => {
-            this.plugin.settings.clearLogWhenIdle = value;
-            void this.plugin.saveSettings();
+            if (!value) {
+              this.plugin.settings.clearLogWhenIdle = false;
+              void this.plugin.saveSettings();
+              return;
+            }
+            // Keep the switch off until the consequence is acknowledged.
+            toggle.setValue(false);
+            new ConfirmModal(this.app, {
+              title: "Enable automatic log clearing?",
+              body: "This rewrites the shared transport log a few seconds after the last local drawing closes. Another device's unsent edits can be replaced by this device's snapshot. A verified local backup is written before every clear and Settings > Restore from backup can merge it back, but only this device's open panes can be observed. Enable it only when no other device edits this log.",
+              confirmText: "Enable auto-clear",
+              onConfirm: () => {
+                toggle.setValue(true);
+                this.plugin.settings.clearLogWhenIdle = true;
+                void this.plugin.saveSettings();
+              },
+            }).open();
           }),
       );
 
     new Setting(containerEl)
       .setName("Clear transport log now")
       .setDesc(
-        "Runs the same compaction immediately. The drawing files are not changed; the current scenes stay in the log as full-state lines.",
+        "Runs the same compaction immediately, after writing and verifying a local backup of the current log. The drawing files are not changed; the current scenes stay in the log as full-state lines.",
       )
       .addButton((button) =>
         button
@@ -164,6 +182,23 @@ export class SettingsTab extends PluginSettingTab {
           .onClick(async () => {
             await this.plugin.clearTransportLog(true);
           }),
+      );
+
+    new Setting(containerEl).setName("Backups").setHeading();
+    containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: `Local copies of the whole transport log, written before every clear or restore and verified by reading them back. They stay in this plugin's configuration folder (${backupDirectory(this.app.vault.configDir)}) and are not synced by Relay. The newest ${BACKUP_LIMIT} per log are kept. A restore merges only the records the current log is missing; it never replaces the current log or another device's newer records.`,
+    });
+
+    new Setting(containerEl)
+      .setName("Restore from backup")
+      .setDesc(
+        "Choose a local backup; its missing records are appended to the open log and applied to the drawings. A pre-restore backup is written first.",
+      )
+      .addButton((button) =>
+        button.setButtonText("Choose backup...").onClick(async () => {
+          await this.plugin.restoreTransportLog();
+        }),
       );
 
     new Setting(containerEl)
