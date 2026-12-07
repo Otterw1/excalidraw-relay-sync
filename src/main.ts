@@ -8,6 +8,7 @@ import {
   resolveRelayApi,
   type RelayApiV0,
 } from "./relay/RelayApi";
+import { IdleLogClear } from "./relay/IdleLogClear";
 import { ensureTransportLog } from "./relay/LogProvisioning";
 import {
   RelayLogView,
@@ -43,13 +44,26 @@ export default class SynqraRelayPlugin extends Plugin {
   private registeredApi: RelayApiV0 | null = null;
   private relayRegistrationRequested = false;
   private started = false;
-  private idleClearTimer: number | null = null;
+  private idleClear!: IdleLogClear;
   private clearingLog = false;
 
   override async onload(): Promise<void> {
     this.settings = normalizeSettings(await this.loadData());
     this.logger = new Logger();
     this.transport = new RelayTransport();
+    this.idleClear = new IdleLogClear({
+      delayMs: IDLE_CLEAR_DELAY_MS,
+      isDrawingOpen: () => countExcalidrawViews(this.app) > 0,
+      isReady: () => {
+        const stats = this.transport.stats();
+        return stats.sinkOpen && stats.loaded;
+      },
+      clear: () => this.clearTransportLog(false),
+      timer: {
+        schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
+        cancel: (handle) => window.clearTimeout(handle),
+      },
+    });
 
     this.registerView(
       RELAY_TRANSPORT_VIEW_TYPE,
@@ -424,31 +438,13 @@ export default class SynqraRelayPlugin extends Plugin {
 
   private scheduleIdleClear(): void {
     if (!this.settings.clearLogWhenIdle) {
-      this.cancelIdleClear();
+      this.idleClear.cancel();
       return;
     }
-    if (countExcalidrawViews(this.app) > 0) {
-      this.cancelIdleClear();
-      return;
-    }
-    if (this.idleClearTimer !== null) return;
-
-    this.idleClearTimer = window.setTimeout(() => {
-      this.idleClearTimer = null;
-      if (countExcalidrawViews(this.app) > 0) return;
-      void this.clearTransportLog(false).then((cleared) => {
-        if (cleared) return;
-        const stats = this.transport.stats();
-        // The view may still be loading after startup. Retry until it can
-        // compact; a closed view or an already compact log does not.
-        if (stats.sinkOpen && !stats.loaded) this.scheduleIdleClear();
-      });
-    }, IDLE_CLEAR_DELAY_MS);
+    this.idleClear.request();
   }
 
   private cancelIdleClear(): void {
-    if (this.idleClearTimer === null) return;
-    window.clearTimeout(this.idleClearTimer);
-    this.idleClearTimer = null;
+    this.idleClear.cancel();
   }
 }
