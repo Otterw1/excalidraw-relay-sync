@@ -23,7 +23,7 @@ export type LogClearOutcome =
 
 export interface IdleLogClearOptions {
   delayMs: number;
-  /** Bound on loading/busy retries per idle episode. */
+  /** Bound on retries while a line is still unconfirmed. */
   maxRetries: number;
   /** True while any Excalidraw pane is open on this device. */
   isDrawingOpen(): boolean;
@@ -76,7 +76,9 @@ export class IdleLogClear {
     const state = this.options.viewState();
     if (state === "closed") return;
     if (state === "loading") {
-      this.retry();
+      // Loading is not a spinner: the view is open and will become ready.
+      // Keep asking without consuming the unconfirmed-line retry budget.
+      this.request();
       return;
     }
 

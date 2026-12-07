@@ -336,6 +336,9 @@ export default class SynqraRelayPlugin extends Plugin {
     this.ensureBinding();
     this.activate();
     this.updateStatus();
+    // The view may have opened after the last drawing closed. Now that it is
+    // loading, the idle scheduler can wait for it and compact.
+    this.scheduleIdleClear();
   }
 
   showDiagnostics(): void {

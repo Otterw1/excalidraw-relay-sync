@@ -9,7 +9,6 @@ describe("buildCompactedLog", () => {
     const result = buildCompactedLog([{ docId: "empty.md", doc: empty }]);
 
     expect(result.text).toBe(`${LOG_HEADER}\n`);
-    expect(result.docs).toBe(0);
     expect(result.records).toHaveLength(0);
   });
 
@@ -26,7 +25,6 @@ describe("buildCompactedLog", () => {
       { docId: "empty.md", doc: empty },
     ]);
 
-    expect(result.docs).toBe(2);
     expect(result.records).toHaveLength(2);
     expect(result.records.map((record) => record.docId)).toEqual([
       "One.excalidraw.md",

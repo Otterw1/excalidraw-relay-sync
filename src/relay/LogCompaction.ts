@@ -14,8 +14,6 @@ export interface CompactableDoc {
 
 export interface CompactedLog {
   text: string;
-  /** Number of documents that contributed a full-state line. */
-  docs: number;
   /** Records in `text`, already parsed so callers need not walk it again. */
   records: LogRecord[];
 }
@@ -48,5 +46,5 @@ export function buildCompactedLog(
   }
 
   const text = `${lines.join("\n")}\n`;
-  return { text, docs: records.length, records };
+  return { text, records };
 }

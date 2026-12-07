@@ -405,7 +405,7 @@ enough: Relay's file sync can produce that without this plugin.
 | The canvas changes but `Applied updates` does not | Relay's normal file sync, not this plugin | Do not count it. Repeat T1 and watch `Applied updates`. |
 | `Unreadable lines` rises | A log line is malformed or its Yjs bytes are unusable | Do not edit the log. With all clients closed, delete and recreate it; saved drawings are unaffected, live session state is lost. |
 | `Data lines` differ after 10 s | Relay is not merging the transport text | Check Relay login, folder connection and that B's view is on the same path. Stop until this converges. |
-| The log grows quickly | Expected between compactions: one line per batched update | Run **Clear transport log** after closing the drawings, or lower the wait by leaving **Clear log when no drawing is open** on. |
+| The log grows quickly | Expected between compactions: one line per batched update | Run **Clear transport log** after closing the drawings, or leave **Clear log when no drawing is open** on to compact after the last pane closes. |
 
 ### 5. What to report after the run
 
@@ -531,22 +531,22 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 136 tests cover the log codec, transport batching, full replay and
+The 159 tests cover the log codec, transport batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings
-normalization, diagnostics text, moved-log detection and the moved-log vault
-lookup. The binding suite uses a fake Obsidian module, a virtual window/timer
-clock and a fake Excalidraw API to exercise microtask coalescing, pointer-up
-suppression, keep-bound lifetime and teardown. The view suite uses a fake
-`TextFileView` to prove an unloaded, cleared or switched view cannot save an
-empty log. The provisioning suite drives a fake vault through adopt, refuse and
-create, including a moved log that disappears mid-flow. They still do not cover
-the real Obsidian view lifecycle or Relay.
+normalization, diagnostics text, moved-log detection, the moved-log vault
+lookup, full-state log compaction with tombstone round-trips, and the idle
+clear scheduler (closed, loading, ready, busy, bounded retries and
+cancellation). The binding suite uses a fake Obsidian module, a virtual
+window/timer clock and a fake Excalidraw API to exercise microtask coalescing,
+pointer-up suppression, keep-bound lifetime and teardown. The view suite uses a
+fake `TextFileView` to prove an unloaded, cleared or switched view cannot save
+an empty log. The provisioning suite drives a fake vault through adopt, refuse
+and create, including a moved log that disappears mid-flow. They still do not
+cover the real Obsidian view lifecycle, the folder picker or Relay.
 
-The fork's tests live in `synqra-relay/tests`. Running `bun test` from the
-parent repository root also discovers them; the parent's documented test count
-refers only to its own files.
+Tests live in `tests/` at the repository root; `bun test` runs the whole suite.
 
 ## License
 

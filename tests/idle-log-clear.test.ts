@@ -147,6 +147,18 @@ describe("IdleLogClear", () => {
     expect(state.timer.pending).toBe(0);
   });
 
+  test("loading keeps retrying even after the busy budget is spent", async () => {
+    const state = harness(0);
+    state.viewState = "loading";
+    state.scheduler.request();
+
+    state.timer.fire();
+    await settle();
+
+    expect(state.clears).toBe(0);
+    expect(state.timer.pending).toBe(1);
+  });
+
   test("an unconfirmed line is retried, then bounded", async () => {
     const state = harness(2);
     state.outcome = "busy";
