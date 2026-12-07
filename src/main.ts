@@ -259,6 +259,7 @@ export default class SynqraRelayPlugin extends Plugin {
           existing,
           file.path,
           openFile?.path,
+          true,
         );
         if (!switched) return;
       }
@@ -315,12 +316,20 @@ export default class SynqraRelayPlugin extends Plugin {
 
       const openFile = (existing.view as { file?: TFile | null }).file;
       if (openFile?.path !== file.path) {
+        const previousDrawing = this.binding?.boundPath() ?? null;
         const switched = await this.switchTransportLeaf(
           existing,
           file.path,
           openFile?.path,
+          false,
         );
-        if (!switched) return "failed";
+        if (!switched) {
+          this.rebindDrawing(previousDrawing);
+          return "failed";
+        }
+        this.finishOpening();
+        this.rebindDrawing(previousDrawing);
+        return "switched";
       }
       this.finishOpening();
       return "switched";
@@ -342,6 +351,7 @@ export default class SynqraRelayPlugin extends Plugin {
     leaf: WorkspaceLeaf,
     path: string,
     previousPath: string | undefined,
+    active: boolean,
   ): Promise<boolean> {
     this.binding?.destroy();
     this.binding = null;
@@ -349,7 +359,7 @@ export default class SynqraRelayPlugin extends Plugin {
     try {
       await leaf.setViewState({
         type: RELAY_TRANSPORT_VIEW_TYPE,
-        active: true,
+        active,
         state: { file: path },
       });
       return true;
@@ -359,15 +369,24 @@ export default class SynqraRelayPlugin extends Plugin {
         try {
           await leaf.setViewState({
             type: RELAY_TRANSPORT_VIEW_TYPE,
-            active: true,
+            active,
             state: { file: previousPath },
           });
-          this.settings.transportLogPath = previousPath;
-          await this.saveSettings();
         } catch (restoreError) {
           this.logger.error(
             "restoring the previous transport log failed",
             restoreError,
+          );
+        }
+        // Restore the setting even if the old view could not be reloaded; the
+        // notice must not claim a path the setting does not hold.
+        this.settings.transportLogPath = previousPath;
+        try {
+          await this.saveSettings();
+        } catch (saveError) {
+          this.logger.error(
+            "saving the restored transport log path failed",
+            saveError,
           );
         }
       }
@@ -381,6 +400,18 @@ export default class SynqraRelayPlugin extends Plugin {
       );
       return false;
     }
+  }
+
+  /** Rebind the drawing that was active before a settings-initiated switch. */
+  private rebindDrawing(path: string | null): void {
+    if (!path) return;
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return;
+    const binding = this.binding;
+    if (!binding) return;
+    void binding.activateForFile(file).catch((error: unknown) => {
+      this.logger.warn("rebinding the drawing after the log switch failed", error);
+    });
   }
 
   /** Register the view and bind whatever file is active after opening it. */

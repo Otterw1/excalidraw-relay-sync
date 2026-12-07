@@ -8,6 +8,7 @@ import {
 } from "obsidian";
 import type SynqraRelayPlugin from "../main";
 import { logFileName } from "../relay/LogLocation";
+import { folderQuery } from "./folderQuery";
 import { DEFAULT_SETTINGS, normalizeLogPath } from "./Settings";
 
 /** Pick a folder; the current log file name is kept inside it. */
@@ -21,7 +22,7 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
   }
 
   protected override getSuggestions(query: string): TFolder[] {
-    const needle = query.trim().toLowerCase();
+    const needle = folderQuery(query).toLowerCase();
     const folders = this.app.vault
       .getAllLoadedFiles()
       .filter((file): file is TFolder => file instanceof TFolder)

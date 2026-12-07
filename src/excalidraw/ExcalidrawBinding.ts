@@ -91,6 +91,11 @@ export class ExcalidrawBinding {
     private readonly logger: Logger,
   ) {}
 
+  /** The drawing path this binding currently drives, or null when idle. */
+  boundPath(): string | null {
+    return this.currentPath;
+  }
+
   async activateForFile(file: TFile | null): Promise<boolean> {
     if (!file || !isExcalidrawPath(file.path)) {
       // Keep driving the open drawing while the user reads a note or the
