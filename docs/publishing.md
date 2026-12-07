@@ -312,8 +312,8 @@ für den Release.
 
 ## 7. Checkliste für jede Version
 
-Für 0.1.1 sind alle technischen Punkte lokal erfüllt; Push und Release sind
-noch nicht autorisiert. Den Stand führt §1.
+Für 0.1.1 sind alle technischen Punkte erfüllt und das Release ist
+veröffentlicht; den Stand führt §1.
 
 - [ ] `npm run typecheck` grün
 - [ ] `bun test` grün (205 Tests bei 0.1.1)
