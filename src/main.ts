@@ -325,6 +325,13 @@ export default class SynqraRelayPlugin extends Plugin {
     const previous = this.settings.transportLogPath;
     if (next === previous) return await this.applyTransportLogPathNow();
 
+    // If the setting and the open view ever diverged, roll back to the file
+    // that is actually loaded so the two cannot stay inconsistent.
+    const open = this.app.workspace.getLeavesOfType(RELAY_TRANSPORT_VIEW_TYPE)[0];
+    const openPath = (open?.view as { file?: TFile | null } | undefined)?.file
+      ?.path;
+    const restorePath = openPath ?? previous;
+
     this.settings.transportLogPath = next;
     try {
       await this.saveSettings();
@@ -343,7 +350,7 @@ export default class SynqraRelayPlugin extends Plugin {
       result = "failed";
     }
     if (result === "failed") {
-      this.settings.transportLogPath = previous;
+      this.settings.transportLogPath = restorePath;
       try {
         await this.saveSettings();
       } catch (error) {

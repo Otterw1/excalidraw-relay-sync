@@ -44,9 +44,12 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
   }
 }
 
+type PathInput = { setValue(value: string): void };
+
 export class SettingsTab extends PluginSettingTab {
   private draftLogPath: string | null = null;
   private folderSuggest: FolderSuggest | null = null;
+  private pathRequest = 0;
 
   constructor(
     app: App,
@@ -84,8 +87,7 @@ export class SettingsTab extends PluginSettingTab {
             this.draftLogPath = value;
           });
         text.inputEl.addEventListener("blur", () => {
-          this.commitLogPath();
-          text.setValue(this.plugin.settings.transportLogPath);
+          this.commitLogPath(text);
         });
 
         this.folderSuggest?.close();
@@ -102,7 +104,7 @@ export class SettingsTab extends PluginSettingTab {
                 ? name
                 : `${folder.path}/${name}`;
             text.setValue(this.draftLogPath);
-            this.commitLogPath();
+            this.commitLogPath(text);
           },
         );
       });
@@ -193,15 +195,23 @@ export class SettingsTab extends PluginSettingTab {
     super.hide();
   }
 
-  private commitLogPath(): void {
+  private commitLogPath(input?: PathInput): void {
     const draft = this.draftLogPath;
     if (draft === null) return;
     this.draftLogPath = null;
     const next = normalizeLogPath(draft);
-    if (next === this.plugin.settings.transportLogPath) return;
+    // Show the normalized target immediately; the queued save must not make
+    // the field look like it reverted to the old path.
+    input?.setValue(next);
+    // Always queue, even when this equals the stored value: an earlier change
+    // may still be in flight, and this edit must run after it.
+    const request = ++this.pathRequest;
     void this.plugin
       .changeTransportLogPath(next)
       .then((result) => {
+        if (request !== this.pathRequest) return;
+        // Adoption can change the stored path; show what is actually stored.
+        input?.setValue(this.plugin.settings.transportLogPath);
         if (result === "switched") {
           new Notice(
             "Synqra Relay: log path switched in the open transport view.",
@@ -211,9 +221,10 @@ export class SettingsTab extends PluginSettingTab {
             "Synqra Relay: log path saved. Open the transport view to use it.",
           );
         }
-        // A failed change already explains itself from the plugin.
       })
       .catch((error: unknown) => {
+        if (request !== this.pathRequest) return;
+        input?.setValue(this.plugin.settings.transportLogPath);
         console.error("Synqra Relay: changing the log path failed", error);
       });
   }
