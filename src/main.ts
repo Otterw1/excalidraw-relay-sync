@@ -1,5 +1,6 @@
 import { Notice, Plugin, TFile } from "obsidian";
 import { ExcalidrawBinding } from "./excalidraw/ExcalidrawBinding";
+import { countExcalidrawViews } from "./excalidraw/ExcalidrawApi";
 import {
   inspectRelay,
   requestTextViewRegistration,
@@ -26,6 +27,11 @@ import { Logger } from "./utils/Logger";
 
 const PLUGIN_ID = "synqra-relay";
 const STATUS_REFRESH_MS = 2000;
+/**
+ * Give a pane switch a moment to settle before compacting. Opening another
+ * drawing within this window cancels the clear when the timer fires.
+ */
+const IDLE_CLEAR_DELAY_MS = 3000;
 
 export default class SynqraRelayPlugin extends Plugin {
   override settings: Settings = DEFAULT_SETTINGS;
@@ -37,6 +43,8 @@ export default class SynqraRelayPlugin extends Plugin {
   private registeredApi: RelayApiV0 | null = null;
   private relayRegistrationRequested = false;
   private started = false;
+  private idleClearTimer: number | null = null;
+  private clearingLog = false;
 
   override async onload(): Promise<void> {
     this.settings = normalizeSettings(await this.loadData());
@@ -64,6 +72,13 @@ export default class SynqraRelayPlugin extends Plugin {
       name: "Show diagnostics",
       callback: () => this.showDiagnostics(),
     });
+    this.addCommand({
+      id: "clear-transport-log",
+      name: "Clear transport log",
+      callback: () => {
+        void this.clearTransportLog(true);
+      },
+    });
 
     this.registerEvent(
       this.app.workspace.on("system3-relay:api-ready", () => {
@@ -76,6 +91,9 @@ export default class SynqraRelayPlugin extends Plugin {
     );
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", () => this.activate()),
+    );
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => this.scheduleIdleClear()),
     );
 
     const statusBar = this.addStatusBarItem();
@@ -98,6 +116,7 @@ export default class SynqraRelayPlugin extends Plugin {
   }
 
   override onunload(): void {
+    this.cancelIdleClear();
     this.binding?.destroy();
     this.binding = null;
 
@@ -122,6 +141,60 @@ export default class SynqraRelayPlugin extends Plugin {
     await this.saveData(this.settings);
     this.applyStatusVisibility();
     this.updateStatus();
+    this.scheduleIdleClear();
+  }
+
+  /**
+   * Replace the append-only log with one full-state line per drawing.
+   *
+   * Automatic compaction only runs while no Excalidraw pane is open on this
+   * device and the transport view is loaded; otherwise a rewrite could
+   * overwrite a line that is still in flight. The manual command uses the
+   * same guard and explains why it refused. Drawing files are never touched.
+   */
+  async clearTransportLog(manual: boolean): Promise<boolean> {
+    if (this.clearingLog) return false;
+    if (!manual && !this.settings.clearLogWhenIdle) return false;
+    if (!manual && countExcalidrawViews(this.app) > 0) return false;
+
+    const stats = this.transport.stats();
+    if (!stats.sinkOpen || !stats.loaded) {
+      if (manual) {
+        new Notice(
+          "Synqra Relay: open the transport view before clearing the log.",
+        );
+      }
+      return false;
+    }
+
+    this.clearingLog = true;
+    try {
+      if (!this.transport.compact()) {
+        if (manual) {
+          new Notice(
+            "Synqra Relay: the log is already compact, or a line is still unconfirmed. Try again in a moment.",
+          );
+        }
+        return false;
+      }
+      if (manual) {
+        new Notice(
+          "Synqra Relay: transport log compacted. Drawing files are unchanged.",
+        );
+      }
+      this.updateStatus();
+      return true;
+    } catch (error) {
+      this.logger.error("compacting the transport log failed", error);
+      if (manual) {
+        new Notice(
+          "Synqra Relay: could not clear the transport log. See the developer console.",
+        );
+      }
+      return false;
+    } finally {
+      this.clearingLog = false;
+    }
   }
 
   async openTransport(): Promise<void> {
@@ -238,6 +311,7 @@ export default class SynqraRelayPlugin extends Plugin {
       retries: stats.retries,
       dropped: stats.dropped,
       pending: stats.pending,
+      clearLogWhenIdle: this.settings.clearLogWhenIdle,
     });
     new DiagnosticsModal(this.app, text).open();
   }
@@ -256,6 +330,7 @@ export default class SynqraRelayPlugin extends Plugin {
     this.ensureBinding();
     this.activate();
     this.updateStatus();
+    this.scheduleIdleClear();
   }
 
   private ensureBinding(): ExcalidrawBinding {
@@ -345,5 +420,35 @@ export default class SynqraRelayPlugin extends Plugin {
   private applyStatusVisibility(): void {
     if (!this.statusBar) return;
     this.statusBar.style.display = this.settings.showStatusBar ? "" : "none";
+  }
+
+  private scheduleIdleClear(): void {
+    if (!this.settings.clearLogWhenIdle) {
+      this.cancelIdleClear();
+      return;
+    }
+    if (countExcalidrawViews(this.app) > 0) {
+      this.cancelIdleClear();
+      return;
+    }
+    if (this.idleClearTimer !== null) return;
+
+    this.idleClearTimer = window.setTimeout(() => {
+      this.idleClearTimer = null;
+      if (countExcalidrawViews(this.app) > 0) return;
+      void this.clearTransportLog(false).then((cleared) => {
+        if (cleared) return;
+        const stats = this.transport.stats();
+        // The view may still be loading after startup. Retry until it can
+        // compact; a closed view or an already compact log does not.
+        if (stats.sinkOpen && !stats.loaded) this.scheduleIdleClear();
+      });
+    }, IDLE_CLEAR_DELAY_MS);
+  }
+
+  private cancelIdleClear(): void {
+    if (this.idleClearTimer === null) return;
+    window.clearTimeout(this.idleClearTimer);
+    this.idleClearTimer = null;
   }
 }

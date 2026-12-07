@@ -9,12 +9,18 @@ export interface Settings {
   /** Open the transport view in the right sidebar on startup. */
   openTransportOnStart: boolean;
   showStatusBar: boolean;
+  /**
+   * Compact the log once the last Excalidraw pane closes. Only this device's
+   * panes can be observed; the setting is documented with that limit.
+   */
+  clearLogWhenIdle: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   transportLogPath: "synqra-relay-log.md",
   openTransportOnStart: true,
   showStatusBar: true,
+  clearLogWhenIdle: true,
 };
 
 /**
@@ -48,5 +54,9 @@ export function normalizeSettings(raw: unknown): Settings {
       typeof record.showStatusBar === "boolean"
         ? record.showStatusBar
         : DEFAULT_SETTINGS.showStatusBar,
+    clearLogWhenIdle:
+      typeof record.clearLogWhenIdle === "boolean"
+        ? record.clearLogWhenIdle
+        : DEFAULT_SETTINGS.clearLogWhenIdle,
   };
 }

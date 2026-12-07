@@ -14,6 +14,7 @@ export interface DiagnosticsInput {
   retries: number;
   dropped: number;
   pending: number;
+  clearLogWhenIdle: boolean;
 }
 
 export function diagnosticsText(input: DiagnosticsInput): string {
@@ -41,6 +42,7 @@ export function diagnosticsText(input: DiagnosticsInput): string {
     `  Retried lines: ${input.retries}`,
     `  Dropped lines: ${input.dropped}`,
     `  Drawings in log: ${input.docs}`,
+    `  Auto-clear: ${input.clearLogWhenIdle ? "when no drawing is open" : "off"}`,
     "",
     "Mode",
     "  Excalidraw elements travel as Yjs updates inside one Relay-synced Markdown text view.",

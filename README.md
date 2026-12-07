@@ -15,6 +15,10 @@ collaboration; this plugin does not bind Markdown editors.
 > Keep testing in a copy of a vault, and use the checklist below before calling
 > a run verified.
 
+> **Repository layout:** this is the main branch and contains Synqra Relay. The
+> earlier non-Synqra `excalidraw-relay-sync` plugin is preserved on the
+> `relay-sync` branch.
+
 ## Why this shape
 
 Relay's public plugin API is exactly four methods (`relay-plugin-api.d.ts`,
@@ -112,8 +116,10 @@ Use the counters to see which leg is slow:
   Relay did not attach the view or is offline; see the failure table.
 
 The log grows with every batch, and so does the text Relay diffs and sends. A
-long session is slower than a fresh log; reset it with all other clients closed
-when it becomes large.
+long session is slower than a fresh log. The plugin compacts the log to one
+full-state line per drawing a few seconds after the last Excalidraw pane closes
+(default on), and **Synqra Relay: Clear transport log** forces the same rewrite
+at any time.
 
 ## Requirements
 
@@ -145,9 +151,10 @@ Build `main.js` with `npm run build`, copy the three files, reload Obsidian and
 enable **Synqra Relay**. Then:
 
 1. In **Settings → Synqra Relay**, set **Transport log file** to a Markdown
-   file inside a folder Relay shares. Do this before opening the transport
-   view. If that file is missing at startup, the plugin looks for a moved copy
-   before it creates a new one (see below).
+   file inside a folder Relay shares. Type the path or pick a vault folder from
+   the suggestion list; the current file name is kept. Do this before opening
+   the transport view. If that file is missing at startup, the plugin looks for
+   a moved copy before it creates a new one (see below).
 2. Run **Synqra Relay: Open transport view**. It opens in the right sidebar.
 3. Keep that view open. Closing it stops live updates.
 4. Draw in an `.excalidraw.md` file and open the same drawing on the second
@@ -182,6 +189,32 @@ file** to the moved log once; later moves are followed automatically.
 A view that has not loaded its file yet, or whose content was cleared for a
 file switch, is never allowed to overwrite the log. An early close or a plugin
 reload therefore cannot replace a full log with an empty one.
+
+### Log size and clearing
+
+Every batched update appends a line, so the text Relay diffs grows with the
+session. Compaction replaces that history with the transport header plus one
+full-state Yjs update per drawing. Yjs updates are idempotent, so a client that
+already has the history applies the snapshot as a no-op; a client that starts
+from the compacted text rebuilds the same elements. Drawing files are not
+touched.
+
+- **Clear log when no drawing is open** (default on) runs a compaction three
+  seconds after the last Excalidraw pane on this device closes. It also runs at
+  startup when the transport view is open and no drawing is. It is skipped
+  while a line is unconfirmed or the transport view is closed.
+- **Synqra Relay: Clear transport log** and the **Clear log** button in
+  settings run the same compaction immediately. The transport view must be
+  open and loaded.
+- **Other devices cannot be observed.** If another client still has a drawing
+  open, its unsent history can be replaced by this device's snapshot. Compact
+  when the other clients are idle, or turn the automatic toggle off while a
+  multi-device session is running.
+
+A compaction does not shrink the drawing files and does not remove elements:
+the current scene and its tombstones stay in the snapshot. It does remove the
+append-only history, so an old log cannot be replayed to recover a change that
+never reached a drawing file.
 
 ## Two-client test checklist
 
@@ -371,7 +404,7 @@ enough: Relay's file sync can produce that without this plugin.
 | The canvas changes but `Applied updates` does not | Relay's normal file sync, not this plugin | Do not count it. Repeat T1 and watch `Applied updates`. |
 | `Unreadable lines` rises | A log line is malformed or its Yjs bytes are unusable | Do not edit the log. With all clients closed, delete and recreate it; saved drawings are unaffected, live session state is lost. |
 | `Data lines` differ after 10 s | Relay is not merging the transport text | Check Relay login, folder connection and that B's view is on the same path. Stop until this converges. |
-| The log grows quickly | Expected: one line per batched update, nothing compacts it | Not a failure. Reset only with all other clients closed. |
+| The log grows quickly | Expected between compactions: one line per batched update | Run **Clear transport log** after closing the drawings, or lower the wait by leaving **Clear log when no drawing is open** on. |
 
 ### 5. What to report after the run
 
@@ -390,9 +423,13 @@ Without these, a "works" report cannot be separated from Relay's file sync.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Transport log file | `synqra-relay-log.md` | Markdown file carrying the Yjs log. Must be in a shared folder. |
+| Transport log file | `synqra-relay-log.md` | Markdown file carrying the Yjs log. Type a path or pick a vault folder from the suggestions; it must be in a shared folder. |
 | Open transport view on startup | on | Opens the sidebar view Relay drives. |
 | Show status bar | on | Shows `Synqra Relay: log open/...`; it never claims that Relay attached. |
+| Clear log when no drawing is open | on | Compacts the log three seconds after the last Excalidraw pane closes, and at startup when no drawing is open. Skips unconfirmed lines and a closed view. |
+
+Commands: **Synqra Relay: Open transport view**, **Show diagnostics**, and
+**Clear transport log**. The settings tab has the same **Clear log** button.
 
 ## Limits and risks
 
@@ -400,12 +437,14 @@ Without these, a "works" report cannot be separated from Relay's file sync.
   registration; it does not say whether a document was found or a view attached.
   The diagnostics say `requested`, never `attached`. If the log is outside a
   shared folder, it saves locally and syncs nothing.
-- **The log grows.** Every batched update appends a line and nothing compacts
-  it. Every line is replayed on load; afterwards only the appended suffix is
-  parsed, but the file itself still grows. A long drawing session can reach
-  megabytes. Reset the file manually when it becomes large, with all other
-  clients closed; a reset loses nothing that is already saved in the drawing
-  file, but it loses the live session state.
+- **The log grows until it is compacted.** Every batched update appends a
+  line. Compaction replaces the history with one full-state line per drawing,
+  keeping the current scene and its tombstones. It runs by default three
+  seconds after the last Excalidraw pane on this device closes, and on demand
+  through **Clear transport log**. It cannot see other devices: if another
+  client is mid-session, its unsent history can be replaced by this device's
+  snapshot, so compact when the other clients are idle. The append-only
+  history is discarded; the drawing files are unchanged.
 - **Every drawing in the log is materialized as a Y.Doc when the log loads,
   and stays for the session.** A log with many large drawings uses memory in
   proportion; reset the file and reload Obsidian to release it. Keeping the

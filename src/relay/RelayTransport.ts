@@ -1,4 +1,5 @@
 import * as Y from "yjs";
+import { buildCompactedLog, type CompactableDoc } from "./LogCompaction";
 import {
   encodeLine,
   encodeUpdate,
@@ -15,6 +16,8 @@ export interface DocHandle {
 export interface TransportSink {
   /** Append one complete log line. The sink adds the line break. */
   append(line: string): void;
+  /** Replace the whole log text after a compaction; false when not loaded. */
+  replace(text: string): boolean;
   isOpen(): boolean;
   /** Current in-memory log text; used to confirm that a line survived. */
   text(): string;
@@ -97,6 +100,52 @@ export class RelayTransport {
     private readonly batchMs = 50,
     private readonly retryMs = 1500,
   ) {}
+
+  /** A copy of the session documents, for full-state log compaction. */
+  documents(): CompactableDoc[] {
+    const docs: CompactableDoc[] = [];
+    for (const [docId, handle] of this.docs) {
+      docs.push({ docId, doc: handle.doc });
+    }
+    return docs;
+  }
+
+  /**
+   * Replace the append-only log with one full-state line per document.
+   *
+   * Returns false when the view is closed or still loading, when a line is
+   * pending or unconfirmed (rewriting then could overwrite it), or when the
+   * log already equals the compacted text. The documents themselves are not
+   * touched, so appends continue from their current state.
+   */
+  compact(): boolean {
+    const sink = this.sink;
+    if (this.destroyed || !sink || !this.loaded) return false;
+    if (this.pending.size > 0 || this.outbox.length > 0) return false;
+    if (this.unconfirmed.size > 0) return false;
+
+    const compacted = buildCompactedLog(this.documents());
+    if (compacted.text === sink.text()) return false;
+
+    if (!sink.replace(compacted.text)) return false;
+    this.lastText = compacted.text;
+    this.lineCount = compacted.records;
+    this.skipped = 0;
+    this.corrupt.clear();
+
+    // The snapshot lines are our own state. Mark them seen so Relay's echo
+    // does not count them as remote updates applied from the log.
+    this.seen.clear();
+    for (const record of parseLog(compacted.text).records) {
+      let seen = this.seen.get(record.docId);
+      if (!seen) {
+        seen = new Set<string>();
+        this.seen.set(record.docId, seen);
+      }
+      seen.add(record.key);
+    }
+    return true;
+  }
 
   getDoc(path: string): DocHandle {
     if (this.destroyed) {

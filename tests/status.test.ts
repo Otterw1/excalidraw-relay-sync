@@ -84,6 +84,7 @@ describe("diagnosticsText", () => {
       retries: 0,
       dropped: 0,
       pending: 0,
+      clearLogWhenIdle: true,
     });
     expect(text).toContain("API: available");
     expect(text).toContain("not verified by this panel");
@@ -106,6 +107,7 @@ describe("diagnosticsText", () => {
       retries: 0,
       dropped: 0,
       pending: 0,
+      clearLogWhenIdle: false,
     });
     expect(text).toContain("not installed");
   });

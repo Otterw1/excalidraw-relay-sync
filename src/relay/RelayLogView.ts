@@ -146,6 +146,16 @@ export class RelayLogView extends TextFileView implements TransportSink {
     this.render();
   }
 
+  replace(text: string): boolean {
+    if (this.loadedPath === null || this.loadedPath !== this.file?.path) {
+      return false;
+    }
+    this.data = text;
+    this.requestSave();
+    this.render();
+    return true;
+  }
+
   private render(): void {
     if (!this.statusEl) return;
     const stats = this.transport.stats();

@@ -160,6 +160,24 @@ describe("RelayLogView save guard", () => {
     expect(transport.ready).toBe(2);
   });
 
+  test("replace swaps the log data and requests a save", async () => {
+    const view = makeView(new FakeTransport());
+    await view.onLoadFile(fileAt(PATH));
+
+    expect(view.replace("COMPACTED\n")).toBe(true);
+
+    expect(view.data).toBe("COMPACTED\n");
+    expect((view as unknown as FakeTextFileView).saveRequests).toBe(1);
+  });
+
+  test("replace is ignored before the file has loaded", async () => {
+    const view = makeView(new FakeTransport());
+
+    expect(view.replace("COMPACTED\n")).toBe(false);
+
+    expect(view.data).toBe("");
+  });
+
   test("onUnloadFile saves before invalidating the guard", async () => {
     const view = makeView(new FakeTransport());
     await view.onLoadFile(fileAt(PATH));

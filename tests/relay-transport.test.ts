@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as Y from "yjs";
-import { encodeLine, parseLog } from "../src/relay/RelayLogCodec";
+import { LOG_HEADER, encodeLine, parseLog } from "../src/relay/RelayLogCodec";
 import {
   RelayTransport,
   type TransportSink,
@@ -12,6 +12,11 @@ class MemorySink implements TransportSink {
 
   append(line: string): void {
     this.content += `${line}\n`;
+  }
+
+  replace(text: string): boolean {
+    this.content = text;
+    return true;
   }
 
   isOpen(): boolean {
@@ -205,6 +210,69 @@ describe("local updates", () => {
     expect(b.transport.stats().lines).toBe(1);
   });
 
+});
+
+describe("compaction", () => {
+  test("replaces history with one full-state line and replays into a fresh log", () => {
+    const { transport, sink } = connected();
+    transport.getDoc("compact.md").doc.getText("content").insert(0, "hello");
+    transport.flushNow();
+    // Let the echo confirm the line; compaction refuses while one is pending.
+    transport.ingest(sink.content, false);
+    expect(transport.stats().lines).toBe(1);
+
+    expect(transport.compact()).toBe(true);
+    expect(sink.content.startsWith(LOG_HEADER)).toBe(true);
+    expect(parseLog(sink.content).records).toHaveLength(1);
+    expect(transport.stats().lines).toBe(1);
+    expect(transport.stats().docs).toBe(1);
+
+    const reader = connected();
+    reader.transport.ingest(sink.content, true);
+    expect(
+      reader.transport.getDoc("compact.md").doc.getText("content").toString(),
+    ).toBe("hello");
+  });
+
+  test("a second compaction of unchanged state is a no-op", () => {
+    const { transport, sink } = connected();
+    transport.getDoc("same.md").doc.getText("content").insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+
+    expect(transport.compact()).toBe(true);
+    const compacted = sink.content;
+    expect(transport.compact()).toBe(false);
+    expect(sink.content).toBe(compacted);
+  });
+
+  test("Relay's echo of the snapshot is not counted as a remote apply", () => {
+    const { transport, sink } = connected();
+    transport.getDoc("echo.md").doc.getText("content").insert(0, "x");
+    transport.flushNow();
+    transport.ingest(sink.content, false);
+    expect(transport.compact()).toBe(true);
+    const applied = transport.stats().applied;
+
+    transport.ingest(sink.content, false);
+
+    expect(transport.stats().applied).toBe(applied);
+    expect(transport.stats().lines).toBe(1);
+  });
+
+  test("refuses while a local line is unconfirmed", () => {
+    const transport = new RelayTransport(0, 60_000);
+    const sink = new MemorySink();
+    transport.setSink(sink);
+    transport.ingest("", true);
+    transport.sinkReady(sink);
+
+    transport.getDoc("busy.md").doc.getText("content").insert(0, "x");
+    transport.flushNow();
+
+    expect(transport.compact()).toBe(false);
+    transport.destroy();
+  });
 });
 
 describe("document retention", () => {

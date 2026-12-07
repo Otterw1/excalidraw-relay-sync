@@ -1,9 +1,50 @@
-import { PluginSettingTab, Setting, type App } from "obsidian";
+import {
+  AbstractInputSuggest,
+  PluginSettingTab,
+  Setting,
+  TFolder,
+  type App,
+} from "obsidian";
 import type SynqraRelayPlugin from "../main";
+import { logFileName } from "../relay/LogLocation";
 import { DEFAULT_SETTINGS, normalizeLogPath } from "./Settings";
+
+/** Pick a folder; the current log file name is kept inside it. */
+class FolderSuggest extends AbstractInputSuggest<TFolder> {
+  constructor(
+    app: App,
+    inputEl: HTMLInputElement,
+    private readonly choose: (folder: TFolder) => void,
+  ) {
+    super(app, inputEl);
+  }
+
+  protected override getSuggestions(query: string): TFolder[] {
+    const needle = query.trim().toLowerCase();
+    const folders = this.app.vault
+      .getAllLoadedFiles()
+      .filter((file): file is TFolder => file instanceof TFolder)
+      .filter(
+        (folder) =>
+          needle.length === 0 || folder.path.toLowerCase().includes(needle),
+      );
+    folders.sort((a, b) => a.path.localeCompare(b.path));
+    return folders.slice(0, 50);
+  }
+
+  override renderSuggestion(folder: TFolder, el: HTMLElement): void {
+    el.setText(folder.path === "/" ? "/ (vault root)" : folder.path);
+  }
+
+  override selectSuggestion(folder: TFolder): void {
+    this.choose(folder);
+    this.close();
+  }
+}
 
 export class SettingsTab extends PluginSettingTab {
   private draftLogPath: string | null = null;
+  private folderSuggest: FolderSuggest | null = null;
 
   constructor(
     app: App,
@@ -29,7 +70,7 @@ export class SettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Transport log file")
       .setDesc(
-        "Markdown file that carries the Yjs updates. The path is normalized when you leave the field; reopening the transport view switches to it. If the file is missing or holds only a header at startup, a same-named log with the transport header elsewhere in the vault is adopted. A file without that header is refused rather than appended to.",
+        "Markdown file that carries the Yjs updates. Type a path or pick a folder below; the current file name is kept. The path is normalized when you leave the field, and reopening the transport view switches to it. If the file is missing or holds only a header at startup, a same-named log with the transport header elsewhere in the vault is adopted. A file without that header is refused rather than appended to.",
       )
       .addText((text) => {
         text
@@ -44,6 +85,23 @@ export class SettingsTab extends PluginSettingTab {
           this.commitLogPath();
           text.setValue(this.plugin.settings.transportLogPath);
         });
+
+        this.folderSuggest?.close();
+        this.folderSuggest = new FolderSuggest(
+          this.app,
+          text.inputEl,
+          (folder) => {
+            const current =
+              this.draftLogPath ?? this.plugin.settings.transportLogPath;
+            const name = logFileName(current) || DEFAULT_SETTINGS.transportLogPath;
+            this.draftLogPath =
+              folder.path === "/" || folder.path.length === 0
+                ? name
+                : `${folder.path}/${name}`;
+            text.setValue(this.draftLogPath);
+            this.commitLogPath();
+          },
+        );
       });
 
     new Setting(containerEl)
@@ -72,6 +130,40 @@ export class SettingsTab extends PluginSettingTab {
           }),
       );
 
+    new Setting(containerEl).setName("Log size").setHeading();
+    containerEl.createEl("p", {
+      cls: "setting-item-description",
+      text: "Every change appends a line. Compaction replaces that history with one full drawing state per document, so the file stays small without dropping the current scene. Only this device can be observed: if another device still has a drawing open, its in-flight history may be replaced by this device's snapshot. Compact when the other clients are idle.",
+    });
+
+    new Setting(containerEl)
+      .setName("Clear log when no drawing is open")
+      .setDesc(
+        "Runs the compaction a few seconds after the last Excalidraw pane on this device closes, and when Obsidian starts with the transport view open and no drawing open. Skipped while a line is unconfirmed or the transport view is closed.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.clearLogWhenIdle)
+          .onChange((value) => {
+            this.plugin.settings.clearLogWhenIdle = value;
+            void this.plugin.saveSettings();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Clear transport log now")
+      .setDesc(
+        "Runs the same compaction immediately. The drawing files are not changed; the current scenes stay in the log as full-state lines.",
+      )
+      .addButton((button) =>
+        button
+          .setButtonText("Clear log")
+          .setWarning()
+          .onClick(async () => {
+            await this.plugin.clearTransportLog(true);
+          }),
+      );
+
     new Setting(containerEl)
       .setName("Transport view")
       .setDesc("Open it now. It is safe to leave it in the sidebar.")
@@ -87,12 +179,14 @@ export class SettingsTab extends PluginSettingTab {
     new Setting(containerEl).setName("Limits").setHeading();
     containerEl.createEl("p", {
       cls: "setting-item-description",
-      text: "This is a fork of Synqra 0.1.7's Excalidraw engine, not of its note collaboration. Notes stay with Relay's own text views. Live cursors are not available because Relay's public API exposes no awareness channel. The live two-client path has not been observed; run the README checklist on two devices before relying on it. The transport log grows with every change; reset it manually when it becomes large, with all other clients closed.",
+      text: "This is a fork of Synqra 0.1.7's Excalidraw engine, not of its note collaboration. Notes stay with Relay's own text views. Live cursors are not available because Relay's public API exposes no awareness channel. The live two-client path has not been observed; run the README checklist on two devices before relying on it.",
     });
   }
 
   override hide(): void {
     this.commitLogPath();
+    this.folderSuggest?.close();
+    this.folderSuggest = null;
     super.hide();
   }
 

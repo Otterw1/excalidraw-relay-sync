@@ -47,11 +47,16 @@ export class FakeTextFileView {
   file: { path: string } | null = null;
   readonly contentEl = new FakeElement();
   readonly saves: { clear: boolean | undefined; data: string }[] = [];
+  saveRequests = 0;
 
   constructor(_leaf: unknown) {}
 
   async save(clear?: boolean): Promise<void> {
     this.saves.push({ clear, data: this.data });
+  }
+
+  requestSave(): void {
+    this.saveRequests += 1;
   }
 
   async onLoadFile(_file: unknown): Promise<void> {}

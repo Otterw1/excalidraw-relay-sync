@@ -34,6 +34,7 @@ describe("normalizeSettings", () => {
         transportLogPath: 42,
         openTransportOnStart: "yes",
         showStatusBar: 0,
+        clearLogWhenIdle: "yes",
       }),
     ).toEqual(DEFAULT_SETTINGS);
   });
@@ -44,11 +45,13 @@ describe("normalizeSettings", () => {
         transportLogPath: "relay/log",
         openTransportOnStart: false,
         showStatusBar: false,
+        clearLogWhenIdle: false,
       }),
     ).toEqual({
       transportLogPath: "relay/log.md",
       openTransportOnStart: false,
       showStatusBar: false,
+      clearLogWhenIdle: false,
     });
   });
 });

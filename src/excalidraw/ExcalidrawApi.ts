@@ -74,6 +74,19 @@ export function findExcalidrawView(
   return fallback;
 }
 
+/**
+ * Number of open Excalidraw panes, whether or not they have an API yet. Used
+ * to keep automatic log compaction away while somebody is drawing.
+ */
+export function countExcalidrawViews(app: App): number {
+  let count = 0;
+  app.workspace.iterateAllLeaves((leaf) => {
+    const view = leaf.view as unknown as ExcalidrawViewLike;
+    if (view.getViewType?.() === "excalidraw") count += 1;
+  });
+  return count;
+}
+
 export function sceneElements(
   api: ExcalidrawApi,
 ): ExcalidrawElementStub[] {
