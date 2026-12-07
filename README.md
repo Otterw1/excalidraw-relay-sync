@@ -1,5 +1,9 @@
 # Excalidraw Relay Sync
 
+> **Branchenhinweis:** `main` enthält jetzt **Synqra Relay**. Dieser Branch
+> `relay-sync` bewahrt das eigenständige, nicht-Synqra-Plugin samt seiner
+> Release-Historie.
+
 Ein eigenständiges Obsidian-Plugin, das Excalidraw-Zeichnungen in einem
 bestehenden Relay-Vault **als Dateitext** synchronisierbar macht – über Relays
 öffentliche Plugin-API, ohne Fork, ohne eigenen Server, ohne zweite
