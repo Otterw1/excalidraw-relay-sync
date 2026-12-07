@@ -146,7 +146,8 @@ Zeichnung einbezogen. **Automatic decompress retries** begrenzt, wie oft eine
 bereits umgewandelte Zeichnung nach einer externen Rekompression erneut
 umgewandelt wird; transiente Save-Skips verbrauchen dieses Budget nicht.
 **Show auto-decompress notices** blendet die Hinweise aus, ohne die
-Diagnosezeile zu entfernen.
+Diagnosezeile zu entfernen. Bereits ausgeblendete Hinweise werden beim
+Wiedereinschalten nicht nachgeholt; die Diagnose bleibt maßgeblich.
 
 Während Auto-decompress an ist, hält das Plugin Excalidraws **Compress
 Excalidraw JSON in Markdown** im Speicher auf `false` und prüft den Wert bei
