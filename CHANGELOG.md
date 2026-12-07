@@ -43,5 +43,8 @@ Notable changes to Synqra Relay. The plugin has no tagged release yet.
   previous default is migrated to off once, with a notice; an explicit
   re-enable after the warning is kept.
 - The clear notices now say that the previous log was backed up locally.
+- A clear or restore attempted while another is running now says so, and a
+  backup file that exists but cannot be read is reported in the restore
+  chooser and in diagnostics instead of disappearing.
 - The repository's main branch now carries Synqra Relay. The earlier
   non-Synqra `excalidraw-relay-sync` plugin lives on the `relay-sync` branch.

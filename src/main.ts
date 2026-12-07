@@ -16,6 +16,7 @@ import {
   backupLogHash,
   backupReasonLabel,
   CompactionBackups,
+  parseBackupName,
   type BackupEntry,
 } from "./relay/CompactionBackup";
 import { ensureTransportLog } from "./relay/LogProvisioning";
@@ -251,11 +252,7 @@ export default class SynqraRelayPlugin extends Plugin {
     if (this.clearingLog || this.restoringLog) {
       // A background clear may be between its backup write and its replace;
       // silence here would look like the click did nothing.
-      if (manual) {
-        new Notice(
-          "Synqra Relay: a clear or restore is already running; try again in a moment.",
-        );
-      }
+      if (manual) this.noticeMaintenanceBusy();
       return "busy";
     }
     if (
@@ -375,6 +372,13 @@ export default class SynqraRelayPlugin extends Plugin {
     } finally {
       this.clearingLog = false;
     }
+  }
+
+  /** One clear or restore at a time; a second attempt must say so. */
+  private noticeMaintenanceBusy(): void {
+    new Notice(
+      "Synqra Relay: a clear or restore is already running; try again in a moment.",
+    );
   }
 
   async openTransport(): Promise<void> {
@@ -622,13 +626,18 @@ export default class SynqraRelayPlugin extends Plugin {
     const relay = inspectRelay(this.app);
     const stats = this.transport.stats();
     let backupCount = 0;
+    let backupUnreadable = 0;
     let backupLatest: string | null = null;
     try {
       const currentHash = backupLogHash(this.settings.transportLogPath);
-      const backups = (await this.backups.list()).filter(
+      const { entries, unreadable } = await this.backups.listWithSkipped();
+      const backups = entries.filter(
         (entry) => entry.logHash === currentHash,
       );
       backupCount = backups.length;
+      backupUnreadable = unreadable.filter(
+        (name) => parseBackupName(name)?.logHash === currentHash,
+      ).length;
       const latest = backups[0];
       if (latest) {
         backupLatest = `${latest.createdAt} (${backupReasonLabel(
@@ -656,6 +665,7 @@ export default class SynqraRelayPlugin extends Plugin {
       pending: stats.pending,
       clearLogWhenIdle: this.settings.clearLogWhenIdle,
       backupCount,
+      backupUnreadable,
       backupLatest,
       backupFolder: backupDirectory(this.app.vault.configDir),
     });
@@ -665,9 +675,7 @@ export default class SynqraRelayPlugin extends Plugin {
   /** Offer the local pre-clear and pre-restore copies, newest first. */
   async restoreTransportLog(): Promise<void> {
     if (this.clearingLog || this.restoringLog) {
-      new Notice(
-        "Synqra Relay: a clear or restore is already running; try again in a moment.",
-      );
+      this.noticeMaintenanceBusy();
       return;
     }
     const stats = this.transport.stats();
@@ -706,6 +714,7 @@ export default class SynqraRelayPlugin extends Plugin {
       this.app,
       entries,
       backupLogHash(this.settings.transportLogPath),
+      unreadable.length,
       (entry) => {
         void this.restoreBackup(entry);
       },
@@ -714,11 +723,21 @@ export default class SynqraRelayPlugin extends Plugin {
 
   private async restoreBackup(entry: BackupEntry): Promise<void> {
     if (this.clearingLog || this.restoringLog) {
-      new Notice(
-        "Synqra Relay: a clear or restore is already running; try again in a moment.",
-      );
+      this.noticeMaintenanceBusy();
       return;
     }
+    // Hold the guard across the read and the pre-restore backup too, so a
+    // clear cannot start between them.
+    this.restoringLog = true;
+    try {
+      await this.applyBackup(entry);
+    } finally {
+      this.restoringLog = false;
+    }
+  }
+
+  /** Runs with the restore guard held, so a clear cannot interleave. */
+  private async applyBackup(entry: BackupEntry): Promise<void> {
     const stats = this.transport.stats();
     if (!stats.sinkOpen || !stats.loaded) {
       new Notice(
@@ -741,7 +760,6 @@ export default class SynqraRelayPlugin extends Plugin {
     }
 
     let result: RestoreResult;
-    this.restoringLog = true;
     try {
       result = await this.transport.restore(text, {
         beforeReplace: async (current) => {
@@ -758,8 +776,6 @@ export default class SynqraRelayPlugin extends Plugin {
         "Synqra Relay: could not restore the log. See the developer console.",
       );
       return;
-    } finally {
-      this.restoringLog = false;
     }
 
     switch (result.outcome) {

@@ -86,13 +86,14 @@ describe("diagnosticsText", () => {
       pending: 0,
       clearLogWhenIdle: true,
       backupCount: 2,
+      backupUnreadable: 1,
       backupLatest: "2026-12-07 12:03:04 (before a clear, 4 records)",
       backupFolder: ".obsidian/plugins/synqra-relay/backups",
     });
     expect(text).toContain("API: available");
     expect(text).toContain("not verified by this panel");
     expect(text).toContain("Auto-clear: on (enabled in settings)");
-    expect(text).toContain("Backups: 2 local for this log");
+    expect(text).toContain("Backups: 2 local for this log, 1 unreadable");
     expect(text).toContain("Latest backup: 2026-12-07 12:03:04");
     expect(text).toContain("before a clear");
   });

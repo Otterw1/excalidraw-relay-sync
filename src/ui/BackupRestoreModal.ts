@@ -16,6 +16,8 @@ export class BackupRestoreModal extends Modal {
     app: App,
     private readonly entries: readonly BackupEntry[],
     private readonly currentLogHash: string,
+    /** Backup files that exist but could not be read, so are not listed. */
+    private readonly unreadableCount: number,
     private readonly choose: (entry: BackupEntry) => void,
   ) {
     super(app);
@@ -31,6 +33,13 @@ export class BackupRestoreModal extends Modal {
       this.contentEl.createEl("p", {
         cls: "setting-item-description",
         text: "Copies marked 'from a different log path' belong to another transport log. Merging one adds its records to this log and can bring back old drawing state; use it only to recover that log.",
+      });
+    }
+
+    if (this.unreadableCount > 0) {
+      this.contentEl.createEl("p", {
+        cls: "setting-item-description",
+        text: `${this.unreadableCount} backup file(s) in this folder could not be read and are not listed. They were left in place.`,
       });
     }
 
@@ -63,7 +72,7 @@ export class BackupRestoreModal extends Modal {
 
     this.contentEl.createEl("p", {
       cls: "setting-item-description",
-      text: "Backups stay on this device in the plugin's configuration folder and are not synced by Relay.",
+      text: "Backups are plain text in this plugin's configuration folder, which normally sits outside the folders Relay shares; the plugin cannot verify which folders those are, so keep it unshared. Relay carries only files in the folders it shares.",
     });
   }
 

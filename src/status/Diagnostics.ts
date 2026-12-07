@@ -16,6 +16,8 @@ export interface DiagnosticsInput {
   pending: number;
   clearLogWhenIdle: boolean;
   backupCount: number;
+  /** Backup files for this log that exist but could not be read. */
+  backupUnreadable?: number;
   /** `createdAt`, reason and record count of the newest local backup. */
   backupLatest: string | null;
   backupFolder: string;
@@ -51,7 +53,11 @@ export function diagnosticsText(input: DiagnosticsInput): string {
         ? "on (enabled in settings)"
         : "off (multi-device safe default)"
     }`,
-    `  Backups: ${input.backupCount} local for this log`,
+    `  Backups: ${input.backupCount} local for this log${
+      (input.backupUnreadable ?? 0) > 0
+        ? `, ${input.backupUnreadable} unreadable`
+        : ""
+    }`,
     `  Latest backup: ${input.backupLatest ?? "none"}`,
     `  Backup folder: ${input.backupFolder}`,
     "",
