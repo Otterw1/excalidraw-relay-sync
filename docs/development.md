@@ -287,10 +287,11 @@ git push origin 0.1.1.1
 ```
 
 Der Tag **ohne** `v` muss exakt der `version` in `manifest.json` entsprechen.
-`0.1.1.1` ist eine vierstellige Patch-Version für den GitHub-Release; ob BRAT
-oder Obsidian sie installieren bzw. aktualisieren, ist nicht geprüft. Das
-Community-Verzeichnis verlangt `x.y.z`; vor einer Einreichung dort ist eine
-semver-konforme Version nötig.
+`0.1.1.1` ist eine vierstellige Patch-Version und damit **kein gültiges
+Obsidian-Plugin-Update**: Manifest und Community-Verzeichnis verlangen
+`x.y.z`. Sie ist ein manueller GitHub-Download; für BRAT und den Pluginmanager
+bleibt 0.1.1 die installierbare Version, bis eine semver-konforme Fassung
+erscheint.
 Der Workflow `.github/workflows/release.yml` installiert mit `npm ci`, führt
 `bun test` aus, baut mit `npm run build`, prüft die Tag-Gleichheit, erzeugt eine
 Build-Attestation und legt einen **Draft**-Release mit `main.js`,

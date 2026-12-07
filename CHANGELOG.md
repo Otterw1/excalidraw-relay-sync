@@ -11,9 +11,10 @@ Nothing yet.
 ## [0.1.1.1] - 2026-12-07
 
 Patch release for the GitHub release with four new settings. The four-part
-version is deliberate and is **not** valid for the Obsidian Community
-directory, which requires `x.y.z`; BRAT and Obsidian update checks with a
-four-part version are unverified. Use a semver release before submitting there.
+version is deliberate and is **not** a valid Obsidian plugin update: the
+manifest and Community directory require `x.y.z`. Treat 0.1.1.1 as a manual
+GitHub download; 0.1.1 remains the normal installable release until a
+semver-compliant version is published.
 
 ### Added
 

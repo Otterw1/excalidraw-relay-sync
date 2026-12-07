@@ -6,8 +6,8 @@ mergebaren Text bereitstellt. Sie ist nach Leserollen gegliedert und nennt zu
 jeder technischen Aussage die Quelle.
 
 Stand: **7. Dezember 2026**, Plugin-Version **0.1.1.1** (öffentlicher
-Patch-Release für den GitHub-Release; BRAT/Updateprüfung mit vierstelliger
-Version nicht geprüft, das Community-Verzeichnis verlangt `x.y.z`).
+manueller GitHub-Download; **kein gültiges Obsidian-Plugin-Update**
+(`x.y.z`), 0.1.1 bleibt die normale Installation).
 Die Oberfläche ist englisch, weil
 Obsidian-Plugins üblicherweise englische Befehle und Einstellungen haben; die
 Dokumentation ist deutsch.

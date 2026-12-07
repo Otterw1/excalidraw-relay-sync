@@ -24,11 +24,11 @@ Synchronisationsinfrastruktur.
 > [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1)
 > reparierte die wirkungslose Live-Registrierung aus
 > [0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0).
-> **Hinweis:** `0.1.1.1` ist eine vierstellige Patch-Version für den
-> GitHub-Release. Das Obsidian-Community-Verzeichnis verlangt `x.y.z`; ob BRAT
-> oder Obsidian die vierstellige Version installieren bzw. aktualisieren, ist
-> **nicht geprüft**. Vor einer Einreichung dort muss eine semver-konforme
-> Version veröffentlicht werden.
+> **Hinweis:** `0.1.1.1` ist eine vierstellige Patch-Version und damit **kein
+> gültiges Obsidian-Plugin-Update**: Manifest und Community-Verzeichnis
+> verlangen `x.y.z`. Der Release ist ein manueller GitHub-Download; für BRAT
+> und den Pluginmanager bleibt **0.1.1** die installierbare Version, bis eine
+> semver-konforme Fassung erscheint.
 > Die Einreichung in das Community-Verzeichnis ist
 > vorbereitet, aber noch nicht erfolgt. Die Laufzeitprüfung mit Obsidian, Relay
 > und zwei Geräten steht aus – die genaue Liste steht in

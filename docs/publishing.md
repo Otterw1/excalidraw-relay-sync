@@ -44,7 +44,7 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `README.md` im Wurzelverzeichnis, Zweck und Benutzung | `README.md` | ✅ |
 | `LICENSE` im Wurzelverzeichnis | `LICENSE` (MIT) | ✅ |
 | `manifest.json` im Wurzelverzeichnis | `manifest.json` | ✅ |
-| `version` im Format `x.y.z` | `0.1.0` und `0.1.1` sind konform; `0.1.1.1` ist eine vierstellige Patch-Version für den GitHub-Release und **nicht** directory-konform. BRAT/Updateprüfung mit vierstelliger Version ungeprüft | ⚠️ |
+| `version` im Format `x.y.z` | `0.1.0` und `0.1.1` sind konform; `0.1.1.1` ist eine vierstellige Patch-Version für den GitHub-Release und **kein gültiges Obsidian-Update**. Manueller GitHub-Download, nicht BRAT/Pluginmanager | ⚠️ |
 | Release-Tag exakt gleich `version` | `0.1.0`/`0.1.1` ohne `v`; `0.1.1.1` folgt derselben Regel | ✅ |
 | Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets an beiden Releases | ✅ |
 | Beschreibung ≤ 250 Zeichen, endet mit `.` | 101 Zeichen | ✅ |
@@ -306,7 +306,8 @@ Updates laufen über GitHub-Releases. ✅
 BRAT kann das Plugin direkt aus dem Repository installieren, sobald ein
 Release existiert. Es liest die Repository-Adresse, lädt das Release und legt
 den Plugin-Ordner an. ✅ ([BRAT](https://github.com/TfTHacker/obsidian42-brat));
-ob BRAT die vierstellige Version `0.1.1.1` akzeptiert, ist **nicht geprüft**.
+`0.1.1.1` ist wegen `x.y.z` **nicht** als BRAT-Update vorgesehen; für BRAT
+bleibt 0.1.1 die installierbare Version.
 der Ablauf selbst wurde hier nicht in Obsidian ausgeführt 🟡.
 
 Das ist der schnellste Weg für Beta-Tester, bevor die Directory-Einreichung

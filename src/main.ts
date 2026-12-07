@@ -351,10 +351,11 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   /**
    * Convert compressed drawings and update the focused drawing's status.
    *
-   * Every open drawing is offered to the converter, active first. Relay syncs
-   * every file in a shared folder, including one open in a background pane;
-   * leaving it compressed would leave it unmergeable. The status line and the
-   * warning describe the focused drawing only.
+   * By default every open drawing is offered to the converter, active first;
+   * the scope setting can limit this to the focused drawing. Relay syncs every
+   * file in a shared folder, including one open in a background pane; leaving
+   * it compressed would leave it unmergeable. The status line and the warning
+   * describe the focused drawing only.
    */
   private async applyDrawingAnalysis(
     drawing: OpenDrawing | null,

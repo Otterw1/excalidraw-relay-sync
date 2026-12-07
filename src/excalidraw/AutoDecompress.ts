@@ -21,8 +21,10 @@
  * - A corrupted or invalid payload is a hard failure. Retrying cannot heal it,
  *   so it is not retried until the user toggles the feature.
  *
- * The controller converts every open drawing, active first. Relay's ordinary
- * document sync covers files in shared folders, and its public API does not
+ * The controller converts the supplied drawings, active first (by default
+ * every open drawing; the plugin may limit this to the focused one).
+ * Relay's ordinary document sync covers files in shared folders, and its
+ * public API does not
  * say which folders are shared; a drawing in a background pane can be shared
  * too. Converting only the focused drawing would leave that pane compressed
  * and unmergeable. A single dirty background view is saved through Excalidraw
@@ -209,7 +211,7 @@ export class AutoDecompressor {
   }
 
   /**
-   * Convert every open drawing, active first, once per path.
+   * Convert the supplied drawings, active first, once per path.
    *
    * Sequential on purpose: each write makes Excalidraw reload that view, and
    * parallel writes would make several views reload at the same time for no
