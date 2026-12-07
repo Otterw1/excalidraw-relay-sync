@@ -170,8 +170,9 @@ es **nicht** auf; es fragt nur die Entfernung der Zeile an, die 0.1.0
 hinterlassen hat:
 
 - Statusanzeige mit ehrlichem Zustand („Relay bereit“, nicht „verbunden“).
-- Auto-Decompress wandelt `compressed-json` bei jeder offenen Zeichnung in
-  `json` um (fokussierte zuerst; begrenzte Retries); eine einzelne dirty
+- Auto-Decompress wandelt `compressed-json` standardmäßig bei jeder offenen
+  Zeichnung in `json` um (fokussierte zuerst; Retries konfigurierbar, Standard
+  2); eine einzelne dirty
   Ansicht speichert Excalidraw selbst, damit der Text-Merge überhaupt eine
   Chance hat.
 - Formatprüfung: was komprimiert bleibt, wird als **nicht mergebar** gemeldet,

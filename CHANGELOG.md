@@ -10,9 +10,10 @@ Nothing yet.
 
 ## [0.1.1.1] - 2026-12-07
 
-Patch release for GitHub/BRAT with four new settings. The four-part version is
-deliberate and is **not** valid for the Obsidian Community directory, which
-requires `x.y.z`; use a semver release before submitting there.
+Patch release for the GitHub release with four new settings. The four-part
+version is deliberate and is **not** valid for the Obsidian Community
+directory, which requires `x.y.z`; BRAT and Obsidian update checks with a
+four-part version are unverified. Use a semver release before submitting there.
 
 ### Added
 

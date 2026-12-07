@@ -35,7 +35,7 @@ Quellcode-Blocker stehen in
 | 11 | Zeichnung gelöscht | Plugin hält keine Referenzen | ✅ |
 | 12 | Zeichnung in zwei Fenstern | Beide Views hängen an derselben Datei; der Dirty-Guard prüft alle offenen Views einer Datei. Sind beide dirty, wird auch der Save-durch-Excalidraw-Pfad nicht benutzt | ✅ (eigener Guard) / 🟡 (Excalidraw-Verhalten) |
 | 13 | Upgrade von 0.1.0 | Plugin ruft `unregisterTextView` auf; Relay gibt die Live-Views frei, das Dokument wird idle und nimmt Saves von der Platte an | ✅ Quelle / 🟡 Laufzeit |
-| 14 | Komprimierte Zeichnung wird geöffnet | Auto-Decompress schreibt jede offene Zeichnung als `json` (fokussierte zuerst; bis zu zwei automatische Retries); eine einzelne dirty Ansicht speichert Excalidraw selbst als `json` (`save(true, true)`), mehrere dirty Ansichten bleiben unverändert. Excalidraws `compress` ist im Speicher aus, solange Auto-Decompress an ist | 🟡 Laufzeit nicht geprüft |
+| 14 | Komprimierte Zeichnung wird geöffnet | Auto-Decompress schreibt standardmäßig jede offene Zeichnung als `json` (fokussierte zuerst; Retries konfigurierbar, Standard 2); die Einstellung kann auf die fokussierte Zeichnung begrenzen. Eine einzelne dirty Ansicht speichert Excalidraw selbst als `json` (`save(true, true)`), mehrere dirty Ansichten bleiben unverändert. Excalidraws `compress` ist im Speicher aus, solange Auto-Decompress an ist | 🟡 Laufzeit nicht geprüft |
 | 15 | Beide Geräte zeichnen gleichzeitig dasselbe Element | Text-Merge kann eine Seite verlieren; Relay kann einen Konflikt stagen | 🟡 |
 
 ## 3. Degradationsverhalten

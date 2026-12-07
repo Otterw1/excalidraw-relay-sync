@@ -49,7 +49,7 @@ Weil die Einheit der Zusammenführung der Dateitext ist, entscheidet die
 | Zwei Nutzer ändern **verschiedene Elemente**, Datei ist `json` | Die geänderten JSON-Regionen sind disjunkt; beide Änderungen bleiben erhalten 🟡 |
 | Zwei Nutzer ändern **dasselbe Element** (z. B. Position vs. Farbe) | Beide Änderungen liegen in derselben Region; eine Seite kann verloren gehen 🟡 |
 | Zwei Nutzer zeichnen gleichzeitig **frei** | Viele neue Elemente an ähnlicher Stelle; Reihenfolge und `index` können kollidieren 🟡 |
-| Datei ist `compressed-json` | Der Blob ist nicht teilbar; Auto-Decompress wandelt jede offene Zeichnung in `json` um (fokussierte zuerst; begrenzte Retries). Eine einzelne dirty Ansicht darf ihre eigene Szene über Excalidraws `save(true, true)` als `json` schreiben. Bleibt die Datei komprimiert (ausgeschaltet, mehrere dirty Ansichten, fehlende Save-Methoden/`isDirty`, Fehler), ist keine sinnvolle Zusammenführung möglich ⛔ |
+| Datei ist `compressed-json` | Der Blob ist nicht teilbar; Auto-Decompress wandelt standardmäßig jede offene Zeichnung in `json` um (fokussierte zuerst; Retries konfigurierbar, Standard 2). Die Einstellung **Auto-decompress all open drawings** kann das auf die fokussierte Zeichnung begrenzen. Eine einzelne dirty Ansicht darf ihre eigene Szene über Excalidraws `save(true, true)` als `json` schreiben. Bleibt die Datei komprimiert (ausgeschaltet, mehrere dirty Ansichten, fehlende Save-Methoden/`isDirty`, Fehler), ist keine sinnvolle Zusammenführung möglich ⛔ |
 | Löschen vs. Bearbeiten | Kein definiertes Ergebnis; das überlebende Element hängt davon ab, wessen Text zuletzt in `Y.Text` einging ❓ |
 
 Diese Regeln sind **Eigenschaften des Text-Merge-Verfahrens**, nicht von diesem

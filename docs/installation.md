@@ -3,8 +3,10 @@
 Diese Seite beschreibt jede unterstützte Installationsart, die Prüfung nach
 dem ersten Start, Updates und die Deinstallation. Sie gilt für Version
 **0.1.1.1** (öffentlicher Patch-Release). `0.1.1.1` ist vierstellig und damit
-nicht für das Obsidian-Community-Verzeichnis geeignet; die Installationsarten
-hier beziehen sich auf GitHub/BRAT und die manuelle Installation.
+nicht für das Obsidian-Community-Verzeichnis geeignet. Die Installationsarten
+hier beziehen sich auf den GitHub-Release und die manuelle Installation; ob
+BRAT oder Obsidian die vierstellige Version installieren bzw. aktualisieren,
+ist **nicht geprüft**.
 
 ## 1. Voraussetzungen
 
@@ -24,18 +26,19 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Art | Geeignet für | Automatische Updates | Hinweis |
 |---|---|---|---|
 | Community-Verzeichnis | alle Anwender | ja, über Obsidian | erst nach der Einreichung |
-| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.1.1 vorhanden; 0.1.0 war **für offene Zeichnungen fehlerhaft**. Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
+| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.1.1 vorhanden; 0.1.0 war **für offene Zeichnungen fehlerhaft**. Vierstellige Version, BRAT-Verhalten ungeprüft 🟡 |
 | Manuell | Offline-Installation, eigene Builds, Mobile | nein | drei Dateien, kein Netzzugriff |
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
 Welcher Weg derzeit verfügbar ist, führt
 [Veröffentlichung §1](publishing.md#1-aktueller-stand-7-dezember-2026). Die
 Einreichung in das Community-Verzeichnis ist beschrieben und noch offen. Das
-öffentliche Repository mit Release 0.1.1.1 existiert dagegen, sodass **BRAT**
-die von ihm verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier
-niemand in Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg
-ohne Netzzugriff. Für das Community-Verzeichnis ist eine semver-konforme
-Version nötig; die Einreichung ist noch offen.
+öffentliche Repository mit Release 0.1.1.1 existiert dagegen, sodass die
+Asset-Voraussetzungen für **BRAT** erfüllt sind; ob BRAT die vierstellige
+Version akzeptiert, ist nicht geprüft, und den Ablauf selbst hat hier niemand
+in Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg ohne
+Netzzugriff. Für das Community-Verzeichnis ist eine semver-konforme Version
+nötig; die Einreichung ist noch offen.
 
 ## 3. Manuelle Installation
 
@@ -115,8 +118,9 @@ Ablauf:
 
 Das Repository und die Releases sind öffentlich, die drei Assets liegen an
 beiden Releases. **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte
-nicht neu installiert werden; BRAT lädt die neueste Version, derzeit 0.1.1.1.
-Alternativ die `main.js` aus diesem Arbeitsstand manuell installieren (§3). Dass
+nicht neu installiert werden; der neueste Release ist 0.1.1.1. Ob BRAT die
+vierstellige Version lädt, ist ungeprüft. Alternativ die `main.js` aus diesem
+Arbeitsstand manuell installieren (§3). Dass
 BRAT aus dem Repository installiert, ist hier **nicht geprüft** 🟡; belegt ist
 nur, dass die von BRAT verlangten Voraussetzungen erfüllt sind. Die Einrichtung
 für spätere Versionen steht in [Veröffentlichung](publishing.md).

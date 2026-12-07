@@ -24,9 +24,11 @@ Synchronisationsinfrastruktur.
 > [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1)
 > reparierte die wirkungslose Live-Registrierung aus
 > [0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0).
-> **Hinweis:** `0.1.1.1` ist eine vierstellige Patch-Version für GitHub/BRAT;
-> das Obsidian-Community-Verzeichnis verlangt `x.y.z`. Vor einer Einreichung
-> dort muss eine semver-konforme Version veröffentlicht werden.
+> **Hinweis:** `0.1.1.1` ist eine vierstellige Patch-Version für den
+> GitHub-Release. Das Obsidian-Community-Verzeichnis verlangt `x.y.z`; ob BRAT
+> oder Obsidian die vierstellige Version installieren bzw. aktualisieren, ist
+> **nicht geprüft**. Vor einer Einreichung dort muss eine semver-konforme
+> Version veröffentlicht werden.
 > Die Einreichung in das Community-Verzeichnis ist
 > vorbereitet, aber noch nicht erfolgt. Die Laufzeitprüfung mit Obsidian, Relay
 > und zwei Geräten steht aus – die genaue Liste steht in
@@ -67,7 +69,7 @@ Synchronisationsinfrastruktur.
    speichert die Szene entweder als `json` oder als `compressed-json`. Der
    `compressed-json`-Block ist ein LZString-Blob und damit für Relays
    Text-Merge unteilbar. Wenn Auto-decompress an ist, wandelt das Plugin den
-   Blob bei jeder offenen Zeichnung in das von Excalidraw erwartete
+   Blob standardmäßig bei jeder offenen Zeichnung in das von Excalidraw erwartete
    `json`-Format um (gleicher Header/Footer, nur der Fence ändert sich); die
    offene Zeichnung übernimmt den neuen Block elementweise, ohne vollständigen
    Reload. Ist genau eine Ansicht dabei dirty,
@@ -102,12 +104,14 @@ Excalidraw schreibt die Szene standardmäßig als LZString-base64 in einen
 `compressed-json`-Block. Relays Text-Merge kann zwei verschiedene Blobs nicht
 sinnvoll zusammenführen. Deshalb:
 
-- **Auto-decompress** (Standard an) erkennt den Block bei jeder offenen
-  Zeichnung, dekomprimiert ihn mit demselben LZString-Verfahren wie Excalidraw
-  und ersetzt nur den Fence durch `json`. Frontmatter, `## Text Elements`,
-  `## Embedded Files` und der Rest der Notiz bleiben unverändert. Die Datei wird
-  dabei geschrieben (einmal pro Lauf; wird sie von außen erneut komprimiert,
-  sind standardmäßig bis zu zwei automatische Retries pro Pfad erlaubt, einstellbar von 0 bis 5); danach übernimmt
+- **Auto-decompress** (Standard an) erkennt den Block bei jeder einbezogenen
+  Zeichnung (standardmäßig alle offenen; die Einstellung kann auf die
+  fokussierte begrenzen), dekomprimiert ihn mit demselben LZString-Verfahren
+  wie Excalidraw und ersetzt nur den Fence durch `json`. Frontmatter,
+  `## Text Elements`, `## Embedded Files` und der Rest der Notiz bleiben
+  unverändert. Die Datei wird dabei geschrieben (einmal pro Lauf; wird sie von
+  außen erneut komprimiert, sind standardmäßig bis zu zwei automatische
+  Retries pro Pfad erlaubt, einstellbar von 0 bis 5); danach übernimmt
   Excalidraw den neuen Text.
 - **Keine Überschreibung ungespeicherter Änderungen.** Eine saubere Zeichnung
   schreibt das Plugin direkt. Ist genau eine Ansicht dirty, speichert sie ihre
@@ -143,9 +147,10 @@ sinnvoll zusammenführen. Deshalb:
   Einstellungsobjekt aber selbst speichern, wenn du während der Sitzung eine
   Excalidraw-Einstellung änderst.
 - **Gilt standardmäßig für alle offenen Zeichnungen.** Relays öffentliche API
-  sagt nicht, welche Ordner geteilt sind. Deshalb wird jede offene komprimierte
-  Zeichnung umgewandelt, auch in einem Hintergrund-Pane und außerhalb eines
-  geteilten Ordners. Die fokussierte Zeichnung kommt zuerst. Mit **Auto-decompress
+  sagt nicht, welche Ordner geteilt sind. Deshalb wird standardmäßig jede offene
+  komprimierte Zeichnung umgewandelt, auch in einem Hintergrund-Pane und
+  außerhalb eines geteilten Ordners. Die fokussierte Zeichnung kommt zuerst. Mit
+  **Auto-decompress
   all open drawings** aus wird nur die fokussierte Zeichnung umgewandelt;
   Hintergrund-Panes bleiben dann komprimiert und bis zum Fokussieren unmergebar.
 - **Relay übernimmt den neuen Text über den Datei-Sync.** Ohne Registrierung
@@ -156,9 +161,10 @@ sinnvoll zusammenführen. Deshalb:
 - **Retry.** Wurde die Umwandlung wegen mehrerer dirty Ansichten übersprungen
   oder hat Excalidraw seinen Save als beschäftigt übersprungen, prüft das
   Plugin die Zeichnung beim nächsten Save/Modify erneut; das verbraucht kein
-  Retry-Budget. Hat ein Peer die Datei erneut komprimiert, sind bis zu zwei
-  automatische Retries pro Pfad erlaubt (Einstellung **Automatic decompress
-  retries**, Standard 2, 0 bis 5), solange Excalidraws Kompression aus ist. Bei
+  Retry-Budget. Hat ein Peer die Datei erneut komprimiert, sind bis zur
+  eingestellten Zahl automatische Retries pro Pfad erlaubt (Einstellung
+  **Automatic decompress retries**, Standard 2, 0 bis 5), solange Excalidraws
+  Kompression aus ist. Bei
   einem korrupten/ungültigen Payload oder einem Lese-/Schreibfehler
   gibt es keine automatischen Retries; dann hilft ein Aus- und Einschalten von
   **Auto-decompress drawings** (oder ein Neustart), um den Sitzungszustand zu

@@ -287,8 +287,9 @@ git push origin 0.1.1.1
 ```
 
 Der Tag **ohne** `v` muss exakt der `version` in `manifest.json` entsprechen.
-`0.1.1.1` ist eine vierstellige Patch-Version für GitHub/BRAT; das
-Community-Verzeichnis verlangt `x.y.z`. Vor einer Einreichung dort ist eine
+`0.1.1.1` ist eine vierstellige Patch-Version für den GitHub-Release; ob BRAT
+oder Obsidian sie installieren bzw. aktualisieren, ist nicht geprüft. Das
+Community-Verzeichnis verlangt `x.y.z`; vor einer Einreichung dort ist eine
 semver-konforme Version nötig.
 Der Workflow `.github/workflows/release.yml` installiert mit `npm ci`, führt
 `bun test` aus, baut mit `npm run build`, prüft die Tag-Gleichheit, erzeugt eine

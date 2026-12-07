@@ -101,7 +101,8 @@ konnte das nicht beheben; sie ändert nur das Dateiformat.
 
 ## 5. Ablauf: komprimierte Zeichnung öffnen
 
-1. `refresh()` liest den Dateitext jeder offenen Zeichnung, fokussierte zuerst,
+1. `refresh()` liest den Dateitext jeder einbezogenen Zeichnung, fokussierte
+   zuerst (standardmäßig alle offenen; die Einstellung kann begrenzen),
    und erkennt `compressed-json`. ✅
 2. `drawingDirtyState()` prüft `ExcalidrawView.isDirty()` für alle offenen
    Views eines Pfads. `unknown` (kein oder werfendes `isDirty`) schreibt nichts
@@ -181,9 +182,9 @@ als ein Live-Text-View; das ist keine Messung, sondern folgt aus dem Ablauf.
 | Kein Live-Zeichnen | Excalidraw speichert auf die Platte; Relay liest erst dort | Änderungen erscheinen nach Save + Sync-Zyklus ⛔ / 🟡 |
 | Remote-Update wird elementweise nach `version` angewendet | Excalidraws externer Sync pflegt die offene Szene nach | Auswahl/AppState können springen; Undo-Historie wird nicht erweitert; gleiche `version` mit anderem Inhalt wird überschrieben 🟡 |
 | Zusammenführung auf Textebene | `Y.Text("contents")` | gleichzeitige Änderungen am selben Element können eine Seite verlieren 🟡 |
-| Komprimierte Dateien sind nicht mergebar | LZ-Blob ist unteilbar | Auto-Decompress wandelt jede offene um; bleibt sie komprimiert, Status „compressed“ und Warnung ⛔ |
+| Komprimierte Dateien sind nicht mergebar | LZ-Blob ist unteilbar | Auto-Decompress wandelt standardmäßig jede offene um (Einstellung kann auf die fokussierte begrenzen); bleibt sie komprimiert, Status „compressed“ und Warnung ⛔ |
 | Excalidraw komprimiert nach dem Save wieder | `settings.compress` (Standard `true`) | Plugin setzt es im Speicher auf `false`, solange Auto-decompress an ist, prüft es bei jedem Refresh erneut und lässt es beim Ausschalten/Entladen aus; es ruft Excalidraws Settings-Save nicht auf ✅ Quelle / 🟡 Laufzeit |
 | Kein Presence/Cursor | Awareness nicht öffentlich | keine Live-Cursor in der Zeichnung ⛔ |
-| Keine Kenntnis über „geteilter Ordner“ | nicht öffentlich | Auto-decompress gilt für jede offene komprimierte Zeichnung, auch außerhalb geteilter Ordner ⛔ |
+| Keine Kenntnis über „geteilter Ordner“ | nicht öffentlich | Auto-decompress gilt standardmäßig für jede offene komprimierte Zeichnung, auch außerhalb geteilter Ordner (Einstellung kann auf die fokussierte begrenzen) ⛔ |
 | Dirty View und Remote-Änderung am selben Element | Excalidraw vergleicht `version`; Relay vergleicht Text | eine Seite kann verlieren; nächster Save kann einen Text-Konflikt erzeugen 🟡 |
 | Undo/Redo | Undo bleibt lokal (Release-Notes 0.8.12: „Undo history is local to each editor“) | Ctrl-Z macht fremde Änderungen nicht rückgängig ✅ |

@@ -16,7 +16,9 @@ Nummeriert, mit der Stelle, an der die Antwort zu finden wäre.
 3. **Wie erkennt Relay, dass eine Datei in einem geteilten Ordner liegt, und
    was passiert mit einer Zeichnung außerhalb?**
    Relay entscheidet das intern; die öffentliche API sagt es nicht. Auto-
-   Decompress gilt deshalb für jede offene komprimierte Zeichnung. ⛔
+   Decompress gilt deshalb standardmäßig für jede offene komprimierte Zeichnung;
+   die Einstellung **Auto-decompress all open drawings** kann auf die fokussierte
+   Zeichnung begrenzen. ⛔
    *Zu prüfen in:* `RelayManager.sharedFolders.lookup`, `LiveViews`.
 4. **Semantik von `MergeHSM` bei gleichzeitigen Textänderungen an derselben
    Region.** Der Automat ist ~296 KB groß und wurde nicht im Detail gelesen. ❓
@@ -73,10 +75,12 @@ Nummeriert, mit der Stelle, an der die Antwort zu finden wäre.
     Erreichbarkeitsprüfung ergänzt werden? (Bewusst nicht gebaut: das wäre eine
     zweite Netzwerkquelle.) ⛔
 13. **Soll Auto-Decompress weiterhin jede offene Zeichnung umwandeln?**
-    Ja. Relays API sagt nicht, welche Ordner geteilt sind. Der Ablauf: für jede
-    offene Zeichnung, die nicht durch eine zweite dirty Ansicht blockiert ist,
-    die fokussierte zuerst, und nur wenn der `vault.process`-Callback den
-    gelesenen Text unverändert vorfindet. Ist genau eine Ansicht dirty, die
+    Standardmäßig ja. Relays API sagt nicht, welche Ordner geteilt sind. Der
+    Ablauf: für jede einbezogene Zeichnung, die nicht durch eine zweite dirty
+    Ansicht blockiert ist, die fokussierte zuerst, und nur wenn der
+    `vault.process`-Callback den gelesenen Text unverändert vorfindet. Die
+    Einstellung **Auto-decompress all open drawings** erlaubt die Begrenzung auf
+    die fokussierte Zeichnung. Ist genau eine Ansicht dirty, die
     Datei komprimiert und Excalidraws Kompression aus, ruft das Plugin
     `ExcalidrawView.save(true, true)` auf; mehrere dirty Ansichten werden nicht
     gespeichert. Ein Aus-/Einschalten von Auto-Decompress leert Versuche,
