@@ -1,5 +1,6 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type ExcalidrawRelaySyncPlugin from "../main";
+import { MAX_DECOMPRESS_RETRY_LIMIT } from "./Settings";
 import { diagnosticRows } from "../status/Diagnostics";
 
 export class RelaySyncSettingTab extends PluginSettingTab {
@@ -27,13 +28,56 @@ export class RelaySyncSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Auto-decompress drawings")
       .setDesc(
-        "Convert a compressed Excalidraw scene to plain JSON whenever Relay is installed, so Relay can merge the file as text. This applies to every open drawing, not only the focused one: Relay's public API does not say which folders are shared. A clean drawing is rewritten by the plugin. If exactly one view of a compressed drawing has unsaved changes, the plugin asks Excalidraw to save that view, so the edits are kept and the file becomes plain JSON; if several views are dirty, the file is left alone. While this is on, the plugin keeps Excalidraw's \"Compress Excalidraw JSON in Markdown\" setting off in memory and re-checks it, because Excalidraw's autosave would otherwise compress a drawing again. The plugin never saves that setting; turn Auto-decompress off to stop the override. Turning it off leaves compression off for the rest of the session so a later save cannot silently compress the file again; enable it in Excalidraw's settings if you want it back. Excalidraw may save its live settings object if you change its settings during the session.",
+        "Convert a compressed Excalidraw scene to plain JSON whenever Relay is installed, so Relay can merge the file as text. By default this applies to every open drawing, not only the focused one: Relay's public API does not say which folders are shared, and a background drawing can be shared too. Use the scope setting below to limit it to the focused drawing. A clean drawing is rewritten by the plugin. If exactly one view of a compressed drawing has unsaved changes, the plugin asks Excalidraw to save that view, so the edits are kept and the file becomes plain JSON; if several views are dirty, the file is left alone. While this is on, the plugin keeps Excalidraw's \"Compress Excalidraw JSON in Markdown\" setting off in memory and re-checks it, because Excalidraw's autosave would otherwise compress a drawing again. The plugin never saves that setting; turn Auto-decompress off to stop the override. Turning it off leaves compression off for the rest of the session so a later save cannot silently compress the file again; enable it in Excalidraw's settings if you want it back. Excalidraw may save its live settings object if you change its settings during the session.",
       )
       .addToggle((toggle) =>
         toggle.setValue(this.plugin.settings.autoDecompress).onChange(async (value) => {
           await this.plugin.updateSettings({ autoDecompress: value });
           this.display();
         }),
+      );
+
+    new Setting(containerEl)
+      .setName("Auto-decompress all open drawings")
+      .setDesc(
+        "When on, every open compressed drawing is converted, including background panes; Relay's public API cannot say which folders are shared, and a background drawing can be shared too. When off, only the focused drawing is converted; a background drawing stays compressed and unmergeable until it is focused.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.decompressAllOpenDrawings)
+          .onChange(async (value) => {
+            await this.plugin.updateSettings({ decompressAllOpenDrawings: value });
+            this.display();
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Automatic decompress retries")
+      .setDesc(
+        "How many times one drawing may be converted again in this session after another client compresses it. 0 disables automatic re-conversion. This is separate from retries after a transient save skip, which are not counted here. Turn Auto-decompress off and on to reset the per-session state.",
+      )
+      .addSlider((slider) =>
+        slider
+          .setLimits(0, MAX_DECOMPRESS_RETRY_LIMIT, 1)
+          .setValue(this.plugin.settings.decompressRetryLimit)
+          .setDynamicTooltip()
+          .onChange(async (value) => {
+            await this.plugin.updateSettings({ decompressRetryLimit: value });
+          }),
+      );
+
+    new Setting(containerEl)
+      .setName("Show auto-decompress notices")
+      .setDesc(
+        "Show notices for conversions, failures and views that cannot report unsaved changes. Turning this off hides the notices; the diagnostics window still records the focused drawing's last attempt.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.showConversionNotices)
+          .onChange(async (value) => {
+            await this.plugin.updateSettings({ showConversionNotices: value });
+            this.display();
+          }),
       );
 
     new Setting(containerEl)
@@ -56,6 +100,20 @@ export class RelaySyncSettingTab extends PluginSettingTab {
           await this.plugin.updateSettings({ warnOnCompressed: value });
           this.display();
         }),
+      );
+
+    new Setting(containerEl)
+      .setName("Show ribbon icon")
+      .setDesc(
+        "Show the radio-tower ribbon icon that opens the diagnostics window. The command 'Show Relay sync diagnostics' remains available when the icon is hidden.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.plugin.settings.showRibbonIcon)
+          .onChange(async (value) => {
+            await this.plugin.updateSettings({ showRibbonIcon: value });
+            this.display();
+          }),
       );
 
     new Setting(containerEl)

@@ -1,7 +1,7 @@
 # Entwicklung
 
 Diese Seite richtet sich an alle, die den Code ändern, bauen oder prüfen. Sie
-beschreibt den aktuellen Stand von Version **0.1.1**, die Invarianten, die
+beschreibt den aktuellen Stand von Version **0.1.1.1**, die Invarianten, die
 Tests und das manuelle Prüfprotokoll, das in dieser Umgebung nicht ausgeführt
 werden konnte.
 
@@ -39,13 +39,14 @@ npm run build       # typecheck + minifiziertes main.js (esbuild)
 npm run dev         # Bundle mit Sourcemap im Watch-Modus
 ```
 
-Stand 0.1.1:
+Stand 0.1.1.1:
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm run typecheck` | Exit 0 |
-| `bun test` | 205 Tests, 0 Fehler, 570 `expect()`-Aufrufe, 14 Dateien |
-| `npm run build` | Exit 0, `main.js` 42.197 Bytes |
+| `bun run typecheck` | Exit 0 |
+| `bun test tests/*.test.ts` | 208 Root-Tests, 0 Fehler, 595 `expect()`-Aufrufe, 14 Dateien |
+| `bun test` (inkl. `synqra-relay`) | 344 Tests, 0 Fehler, 912 `expect()`-Aufrufe, 27 Dateien |
+| `bun run build` | Exit 0, `main.js` 45.336 Bytes |
 | Obsidian-Laufzeit | **nicht ausgeführt** |
 
 `bun test` benötigt kein Obsidian; alle Entscheidungen mit Datenverlustrisiko
@@ -258,28 +259,37 @@ jedem Refresh wird erneut gelesen und ggf. erneut ausgeschaltet
 1. Feld in `RelaySyncSettings` ergänzen. ✅ (`src/settings/Settings.ts`)
 2. Standardwert in `DEFAULT_SETTINGS` setzen.
 3. Schlüssel in `BOOLEAN_KEYS` aufnehmen (nur boolesche Einstellungen).
-4. `Setting` im Tab ergänzen, mit `setName`, `setDesc`, `addToggle` und
-   `this.display()` nach der Änderung. ✅ (`src/settings/SettingsTab.ts`)
+   Zahlenwerte in `coerceSettings` separat prüfen und begrenzen, wie
+   `decompressRetryLimit` (0 bis 5). ✅ (`src/settings/Settings.ts`)
+4. `Setting` im Tab ergänzen, mit `setName`, `setDesc` und passendem Control
+   (`addToggle`, `addSlider`); bei Umschaltern `this.display()` nach der
+   Änderung. ✅ (`src/settings/SettingsTab.ts`)
 5. Falls die Einstellung das Verhalten ändert: in `main.ts` verdrahten und
    beim Wiedereinschalten ggf. `autoDecompressor.reset()` /
-   `conversionReporter.reset()` aufrufen.
+   `conversionReporter.reset()` aufrufen. Der Retry-Wert wird über
+   `AutoDecompressDeps.retryLimit` live gelesen, ohne den Zustand zu leeren.
 6. Tests in `tests/Settings.test.ts` und – bei Verhalten – im betroffenen
    Modul ergänzen.
 7. README-Tabelle und [Benutzerhandbuch](user-guide.md) aktualisieren.
+   Diagnosezeilen in `src/status/Diagnostics.ts` ergänzen, wenn die Einstellung
+   den Sync-Zustand erklärt.
 
 ## 8. Bauen und veröffentlichen
 
 ```bash
 # Version in manifest.json und versions.json erhöhen
 npm run build
-git add main.js manifest.json versions.json package-lock.json
-git commit -m "Release 0.1.1"
-git tag -a 0.1.1 -m "0.1.1"
+git add main.js manifest.json versions.json package.json package-lock.json CHANGELOG.md
+git commit -m "Release 0.1.1.1"
+git tag -a 0.1.1.1 -m "0.1.1.1"
 git push origin main
-git push origin 0.1.1
+git push origin 0.1.1.1
 ```
 
 Der Tag **ohne** `v` muss exakt der `version` in `manifest.json` entsprechen.
+`0.1.1.1` ist eine vierstellige Patch-Version für GitHub/BRAT; das
+Community-Verzeichnis verlangt `x.y.z`. Vor einer Einreichung dort ist eine
+semver-konforme Version nötig.
 Der Workflow `.github/workflows/release.yml` installiert mit `npm ci`, führt
 `bun test` aus, baut mit `npm run build`, prüft die Tag-Gleichheit, erzeugt eine
 Build-Attestation und legt einen **Draft**-Release mit `main.js`,
@@ -293,7 +303,7 @@ Manuell ohne Workflow:
 
 ```bash
 npm run build
-gh release create 0.1.1 --title 0.1.1 main.js manifest.json styles.css
+gh release create 0.1.1.1 --title 0.1.1.1 main.js manifest.json styles.css
 ```
 
 Die vollständige Einreichung steht in [Veröffentlichung](publishing.md).

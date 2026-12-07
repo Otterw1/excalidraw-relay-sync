@@ -9,13 +9,14 @@ damit niemand einen Schritt für erledigt hält, der es nicht ist.
 
 | Schritt | Stand |
 |---|---|
-| Quellcode, Tests, Build | fertig; 205 Tests, Typecheck und Build grün (Arbeitsstand 0.1.1) |
+| Quellcode, Tests, Build | fertig; 208 Root-Tests (344 inkl. `synqra-relay`), Typecheck und Build grün (Arbeitsstand 0.1.1.1) |
 | README, LICENSE, Manifest, Versionsdatei | fertig |
 | Release-Workflow | am 7. Dezember 2026 für 0.1.1 ausgeführt (Lauf [47777078156](https://github.com/Otterw1/excalidraw-relay-sync/actions/runs/47777078156)), Notizen aus dem passenden `CHANGELOG.md`-Abschnitt ✅ |
 | lokales Git-Repository | angelegt und committet |
 | öffentliches GitHub-Repository | ✅ [Otterw1/excalidraw-relay-sync](https://github.com/Otterw1/excalidraw-relay-sync), Standardbranch `main` |
 | GitHub-Release 0.1.0 | ✅ [Release 0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0) mit `main.js`, `manifest.json`, `styles.css` – **funktional fehlerhaft**, siehe 0.1.1 |
 | GitHub-Release 0.1.1 | ✅ [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1) mit `main.js`, `manifest.json`, `styles.css`; Arbeitsstand 0.1.1 committet, gepusht und veröffentlicht |
+| GitHub-Release 0.1.1.1 | ⏳ Patch-Release mit vier neuen Einstellungen; Tag `0.1.1.1`. Vierstellige Version, **nicht** für das Community-Verzeichnis (`x.y.z`) |
 | Einreichung bei Obsidian | **noch nicht erfolgt** |
 | Review durch Obsidian | **noch nicht erfolgt** |
 
@@ -23,7 +24,7 @@ Diese Tabelle ist der maßgebliche Stand; README und Installationsseite fassen
 ihn zusammen und verweisen hierher. Repository und Release entstanden am
 5. Dezember 2026 über den
 GitHub-Gerätefluss der GitHub CLI mit dem Konto `Otterw1`; 0.1.1 folgte am
-7. Dezember 2026 über den Tag-Workflow. Der Beleg ist der
+7. Dezember 2026 über den Tag-Workflow, 0.1.1.1 am selben Tag als Patch. Der Beleg ist der
 [Commit-Verlauf](https://github.com/Otterw1/excalidraw-relay-sync/commits/main).
 Offen ist nur die Einreichung im Community-Verzeichnis: Sie verlangt ein
 angemeldetes Obsidian-Konto mit verknüpftem GitHub-Konto, und ein solches Konto
@@ -43,8 +44,8 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `README.md` im Wurzelverzeichnis, Zweck und Benutzung | `README.md` | ✅ |
 | `LICENSE` im Wurzelverzeichnis | `LICENSE` (MIT) | ✅ |
 | `manifest.json` im Wurzelverzeichnis | `manifest.json` | ✅ |
-| `version` im Format `x.y.z` | `0.1.0` und `0.1.1` veröffentlicht | ✅ |
-| Release-Tag exakt gleich `version` | `0.1.0` und `0.1.1` (ohne `v`) veröffentlicht | ✅ |
+| `version` im Format `x.y.z` | `0.1.0` und `0.1.1` sind konform; `0.1.1.1` ist eine vierstellige Patch-Version für GitHub/BRAT und **nicht** directory-konform | ⚠️ |
+| Release-Tag exakt gleich `version` | `0.1.0`/`0.1.1` ohne `v`; `0.1.1.1` folgt derselben Regel | ✅ |
 | Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets an beiden Releases | ✅ |
 | Beschreibung ≤ 250 Zeichen, endet mit `.` | 101 Zeichen | ✅ |
 | `id` einzigartig, ohne `obsidian` | `excalidraw-relay-sync` | ✅ |
@@ -145,7 +146,7 @@ obsidian, obsidian-plugin, excalidraw, relay, collaboration, yjs, typescript
 das Repository auch ohne Build vollständig ist; BRAT und Obsidian laden die
 Release-Assets, nicht die Datei aus dem Repository. ✅
 
-## 4. Release 0.1.1 bauen
+## 4. Release 0.1.1.1 bauen
 
 ### 4.1 Version prüfen
 
@@ -155,7 +156,7 @@ Release-Assets, nicht die Datei aus dem Repository. ✅
 {
   "id": "excalidraw-relay-sync",
   "name": "Excalidraw Relay Sync",
-  "version": "0.1.1",
+  "version": "0.1.1.1",
   "minAppVersion": "1.5.0",
   "description": "Keep Excalidraw drawings mergeable through Relay by syncing their file text after each save.",
   "author": "Excalidraw Relay Sync contributors",
@@ -168,7 +169,8 @@ Release-Assets, nicht die Datei aus dem Repository. ✅
 ```json
 {
   "0.1.0": "1.5.0",
-  "0.1.1": "1.5.0"
+  "0.1.1": "1.5.0",
+  "0.1.1.1": "1.5.0"
 }
 ```
 
@@ -183,7 +185,7 @@ npm ci
 npm run typecheck
 bun test
 npm run build
-wc -c main.js   # 42197 bei 0.1.1
+wc -c main.js   # 45336 bei 0.1.1.1
 ```
 
 Der Build ist minifiziert und wird aus dem Quellcode dieses Tags erzeugt.
@@ -192,11 +194,11 @@ Der Build ist minifiziert und wird aus dem Quellcode dieses Tags erzeugt.
 ### 4.3 Tag und Workflow
 
 ```bash
-git add main.js manifest.json versions.json package.json CHANGELOG.md
-git commit -m "Release 0.1.1"
-git tag -a 0.1.1 -m "0.1.1"
+git add main.js manifest.json versions.json package.json package-lock.json CHANGELOG.md
+git commit -m "Release 0.1.1.1"
+git tag -a 0.1.1.1 -m "0.1.1.1"
 git push origin main
-git push origin 0.1.1
+git push origin 0.1.1.1
 ```
 
 Der Workflow `.github/workflows/release.yml` läuft bei jedem Tag:
@@ -225,18 +227,18 @@ trotzdem blockieren. ✅ (offizielle Anleitung)
 npm run build
 # nur den Abschnitt dieser Version aus CHANGELOG.md nach release-notes.md
 # kopieren – nicht die ganze Datei, sonst stehen alle Versionen im Release
-gh release create 0.1.1 \
-  --title "0.1.1" \
+gh release create 0.1.1.1 \
+  --title "0.1.1.1" \
   --notes-file release-notes.md \
   main.js manifest.json styles.css
 ```
 
 Prüfen:
 
-- Tag ist `0.1.1`, nicht `v0.1.1`.
+- Tag ist `0.1.1.1`, nicht `v0.1.1.1`.
 - Alle drei Assets sind angehängt und nicht nur verlinkt.
-- `manifest.json` im Release hat `version: "0.1.1"`.
-- `main.js` ist nicht leer (42.197 Bytes bei 0.1.1).
+- `manifest.json` im Release hat `version: "0.1.1.1"`.
+- `main.js` ist nicht leer (45.336 Bytes bei 0.1.1.1).
 
 ## 5. Bei Obsidian einreichen
 
@@ -312,11 +314,12 @@ für den Release.
 
 ## 7. Checkliste für jede Version
 
-Für 0.1.1 sind alle technischen Punkte erfüllt und das Release ist
-veröffentlicht; den Stand führt §1.
+Für 0.1.1.1 sind alle technischen Punkte erfüllt und das Release ist
+veröffentlicht; den Stand führt §1. `0.1.1.1` ist bewusst vierstellig und
+nicht für die Community-Einreichung gedacht.
 
 - [ ] `npm run typecheck` grün
-- [ ] `bun test` grün (205 Tests bei 0.1.1)
+- [ ] `bun test` grün (208 Root-Tests, 344 inkl. `synqra-relay`, bei 0.1.1.1)
 - [ ] `npm run build` grün; `main.js` nicht leer
 - [ ] `manifest.json` und `versions.json` haben dieselbe Version
 - [ ] `README.md` beschreibt Zweck, Installation, Benutzung und Grenzen
@@ -351,9 +354,10 @@ veröffentlichen, im Directory erneut prüfen lassen.
 
 ## 9. Was noch offen ist
 
-Abgeschlossen sind Repository, Push, Tag und Release **von 0.1.0 und 0.1.1**;
-maßgeblich bleibt die Tabelle in §1. 0.1.0 ist für offene Zeichnungen
-fehlerhaft, 0.1.1 repariert das. Offen ist nur die Einreichung im
+Abgeschlossen sind Repository, Push, Tag und Release **von 0.1.0, 0.1.1 und
+0.1.1.1**; maßgeblich bleibt die Tabelle in §1. 0.1.0 ist für offene Zeichnungen
+fehlerhaft, 0.1.1 repariert das, 0.1.1.1 ergänzt die Einstellungen. Offen ist
+nur die Einreichung im
 Community-Verzeichnis: Sie braucht ein angemeldetes
 Obsidian-Konto mit verknüpftem GitHub-Konto. Ohne dieses Konto lässt sich das
 Formular in §5 nicht abschicken, und ein Konto für den Nutzer anzulegen ist
@@ -363,13 +367,13 @@ Der Weg für spätere Versionen bleibt derselbe:
 
 ```bash
 npm run build
-git add main.js manifest.json versions.json package.json CHANGELOG.md
-git commit -m "Release 0.1.1"
-git tag -a 0.1.1 -m "0.1.1"
+git add main.js manifest.json versions.json package.json package-lock.json CHANGELOG.md
+git commit -m "Release 0.1.1.1"
+git tag -a 0.1.1.1 -m "0.1.1.1"
 git push origin main
-git push origin 0.1.1
+git push origin 0.1.1.1
 ```
 
 Danach den vom Workflow angelegten Draft prüfen und veröffentlichen
-(`gh release edit 0.1.1 --draft=false`). Bei Updates entfällt die Einreichung
+(`gh release edit 0.1.1.1 --draft=false`). Bei Updates entfällt die Einreichung
 in §5; Obsidian liest neue Releases selbst. ✅

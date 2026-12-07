@@ -14,6 +14,8 @@ const base: DiagnosticsInput = {
   legacyRegistration: { status: "requested", error: null },
   warnOnCompressed: true,
   autoDecompress: true,
+  decompressAllOpenDrawings: true,
+  decompressRetryLimit: 2,
   excalidrawCompression: false,
   drawing: null,
 };
@@ -30,6 +32,8 @@ describe("diagnosticRows", () => {
       "requested (Relay does not confirm whether a row existed or the view detached)",
     );
     expect(values["Auto-decompress drawings"]).toBe("on");
+    expect(values["Auto-decompress scope"]).toBe("all open drawings");
+    expect(values["Automatic decompress retries"]).toBe("2");
   });
 
   test("adds the missing-methods row only when methods are missing", () => {
@@ -52,6 +56,8 @@ describe("diagnosticRows", () => {
         legacyRegistration: { status: "unavailable", error: null },
         warnOnCompressed: false,
         autoDecompress: false,
+        decompressAllOpenDrawings: false,
+        decompressRetryLimit: 0,
         excalidrawCompression: null,
       }).map((row) => [row.label, row.value]),
     );
@@ -61,6 +67,8 @@ describe("diagnosticRows", () => {
     expect(values["Excalidraw version"]).toBe("unknown");
     expect(values["Legacy view registration"]).toBe("not requested (Relay API unavailable)");
     expect(values["Auto-decompress drawings"]).toBe("off");
+    expect(values["Auto-decompress scope"]).toBe("focused drawing only");
+    expect(values["Automatic decompress retries"]).toBe("0");
     expect(values["Excalidraw JSON compression"]).toBe("unknown");
     expect(values["Compressed-drawing warning"]).toBe("off");
   });

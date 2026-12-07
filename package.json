@@ -1,6 +1,6 @@
 {
   "name": "excalidraw-relay-sync",
-  "version": "0.1.1",
+  "version": "0.1.1.1",
   "description": "Obsidian plugin that keeps Excalidraw drawings mergeable through Relay's file sync.",
   "private": true,
   "type": "module",

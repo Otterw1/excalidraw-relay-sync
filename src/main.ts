@@ -60,6 +60,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   /** Set before the asynchronous teardown; no later conversion may write. */
   private unloaded = false;
   private statusBar: SyncStatusBar | null = null;
+  private ribbonIcon: HTMLElement | null = null;
   private refreshTimer: number | null = null;
   private compatibility: CompatibilityReport = inspectRelayPlugin(undefined);
   /** Drawings already warned about in this session. */
@@ -79,6 +80,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
       }),
     currentViews: (path) =>
       this.openDrawings().find((drawing) => drawing.path === path)?.views ?? null,
+    retryLimit: () => this.settings.decompressRetryLimit,
     log: this.logger,
   });
   /** Keeps Excalidraw from recompressing what auto-decompress converted. */
@@ -90,7 +92,9 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   private analysisToken = 0;
   /** Turns conversion results into notices; owns the once-only state. */
   private readonly conversionReporter = new ConversionReporter({
-    notify: (text, durationMs) => new Notice(text, durationMs),
+    notify: (text, durationMs) => {
+      if (this.settings.showConversionNotices) new Notice(text, durationMs);
+    },
     compression: () =>
       readExcalidrawCompression(getPluginInstance(this.app, EXCALIDRAW_PLUGIN_ID)),
   });
@@ -100,11 +104,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     await this.loadSettings();
 
     this.statusBar = new SyncStatusBar(this.addStatusBarItem(), () => void this.showDiagnostics());
-    this.addRibbonIcon(
-      "radio-tower",
-      "Relay sync diagnostics",
-      () => void this.showDiagnostics(),
-    );
+    this.applyRibbonVisibility();
 
     this.connector = new RelayConnector(
       {
@@ -182,6 +182,8 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     this.registrationCleanup?.cleanup(this.connector?.resolve() ?? null);
     this.compressionPolicy.release();
     this.connector?.dispose();
+    this.ribbonIcon?.remove();
+    this.ribbonIcon = null;
     this.statusBar?.destroy();
     this.statusBar = null;
   }
@@ -197,6 +199,7 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
       this.conversionReporter.reset();
     }
     this.logger.setDebugEnabled(this.settings.debugLogging);
+    this.applyRibbonVisibility();
     await this.saveData(this.settings);
     this.refresh();
   }
@@ -226,6 +229,8 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
       },
       warnOnCompressed: this.settings.warnOnCompressed,
       autoDecompress: this.settings.autoDecompress,
+      decompressAllOpenDrawings: this.settings.decompressAllOpenDrawings,
+      decompressRetryLimit: this.settings.decompressRetryLimit,
       excalidrawCompression: facts.excalidrawCompression,
       drawing,
     };
@@ -234,6 +239,20 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
   private async loadSettings(): Promise<void> {
     this.settings = coerceSettings(await this.loadData());
     this.logger.setDebugEnabled(this.settings.debugLogging);
+  }
+
+  /** Add or remove the diagnostics ribbon icon without a reload. */
+  private applyRibbonVisibility(): void {
+    if (this.settings.showRibbonIcon && !this.ribbonIcon) {
+      this.ribbonIcon = this.addRibbonIcon(
+        "radio-tower",
+        "Relay sync diagnostics",
+        () => void this.showDiagnostics(),
+      );
+    } else if (!this.settings.showRibbonIcon && this.ribbonIcon) {
+      this.ribbonIcon.remove();
+      this.ribbonIcon = null;
+    }
   }
 
   private scheduleRefresh(): void {
@@ -350,8 +369,13 @@ export default class ExcalidrawRelaySyncPlugin extends Plugin {
     const needsAutoDecompress = input.autoDecompress && input.relayInstalled;
     if (!needsStatus && !needsWarning && !needsAutoDecompress) return;
 
+    const conversionTargets = this.settings.decompressAllOpenDrawings
+      ? drawings
+      : drawing
+        ? [drawing]
+        : [];
     const conversions = needsAutoDecompress
-      ? await this.autoDecompressor.convertAll(drawings)
+      ? await this.autoDecompressor.convertAll(conversionTargets)
       : [];
 
     // Notices belong to the result, not to this refresh. A workspace event can

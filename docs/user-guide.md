@@ -2,7 +2,7 @@
 
 Dieses Handbuch beschreibt, was Excalidraw Relay Sync im Alltag tut, was es
 bewusst nicht tut und wie du erkennst, was gerade passiert. Es gilt für
-Version **0.1.1**.
+Version **0.1.1.1**.
 
 ## 1. Das Grundmodell in einem Absatz
 
@@ -101,23 +101,31 @@ Fehlfunktion, sondern die Eigenschaft der API. ⛔
 
 Der Prüfbefehl erscheint nur, wenn er etwas tun kann (`checkCallback`);
 `id` und `name` sind öffentlich in `src/main.ts` definiert. ✅
+Das Funkmast-Symbol lässt sich mit **Show ribbon icon** ausblenden; der Befehl
+**Show Relay sync diagnostics** bleibt erreichbar.
 
 ## 4. Einstellungen
 
 | Einstellung | Standard | Wirkung |
 |---|---|---|
-| **Auto-decompress drawings** | an | wandelt jede offene `compressed-json`-Zeichnung in `json`; Details unten |
+| **Auto-decompress drawings** | an | wandelt `compressed-json`-Zeichnungen in `json`; Details unten |
+| **Auto-decompress all open drawings** | an | an = alle offenen Zeichnungen, aus = nur die fokussierte; Hintergrund-Panes bleiben sonst komprimiert und unmergebar |
+| **Automatic decompress retries** | 2 | erneute Umwandlung pro Pfad und Sitzung nach externer Rekompression, 0 bis 5; 0 schaltet sie ab |
+| **Show auto-decompress notices** | an | Hinweise zu Umwandlungen, Fehlern und nicht lesbaren Dirty-Checks; aus blendet sie aus |
 | **Show sync status** | an | blendet die Statusanzeige ein/aus; das Diagnosefenster bleibt erreichbar |
+| **Show ribbon icon** | an | blendet das Funkmast-Symbol ein/aus; der Diagnosebefehl bleibt erreichbar |
 | **Warn about compressed drawings** | an | einmal pro Datei und Sitzung ein Hinweis, wenn die fokussierte Zeichnung komprimiert bleibt **und** Relay installiert ist |
 | **Debug logging** | aus | ausführliche Konsolenausgaben; keine Dateien, keine Telemetrie |
 
 `liveSync` aus 0.1.0 wird ignoriert; die Einstellung existiert nicht mehr.
-Alle Werte sind boolesch; `data.json` wird beim Laden tolerant geprüft. ✅
-(`src/settings/Settings.ts`, `tests/Settings.test.ts`)
+`data.json` wird beim Laden tolerant geprüft: Boolesche Werte fallen bei
+falschem Typ auf den Standard zurück, **Automatic decompress retries** wird auf
+ganze Zahlen von 0 bis 5 begrenzt. ✅ (`src/settings/Settings.ts`,
+`tests/Settings.test.ts`)
 
 ### 4.1 Auto-decompress im Detail
 
-Ablauf für jede offene Zeichnung, fokussierte zuerst:
+Ablauf für die einbezogenen Zeichnungen (standardmäßig alle offenen, fokussierte zuerst):
 
 1. Datei lesen (`vault.cachedRead`).
 2. Prüfen, ob die erste Fence nach `## Drawing` `compressed-json` ist.
@@ -132,6 +140,13 @@ Ablauf für jede offene Zeichnung, fokussierte zuerst:
    erneut prüfen.
 7. **Kein `isDirty()`:** nichts schreiben; Grund im Diagnosefenster und
    einmaliger Hinweis.
+
+Mit **Auto-decompress all open drawings** aus wird nur die fokussierte
+Zeichnung einbezogen. **Automatic decompress retries** begrenzt, wie oft eine
+bereits umgewandelte Zeichnung nach einer externen Rekompression erneut
+umgewandelt wird; transiente Save-Skips verbrauchen dieses Budget nicht.
+**Show auto-decompress notices** blendet die Hinweise aus, ohne die
+Diagnosezeile zu entfernen.
 
 Während Auto-decompress an ist, hält das Plugin Excalidraws **Compress
 Excalidraw JSON in Markdown** im Speicher auf `false` und prüft den Wert bei

@@ -5,7 +5,8 @@ Obsidian-Plugin, das Excalidraw-Zeichnungen über Relays Datei-Sync als
 mergebaren Text bereitstellt. Sie ist nach Leserollen gegliedert und nennt zu
 jeder technischen Aussage die Quelle.
 
-Stand: **7. Dezember 2026**, Plugin-Version **0.1.1** (öffentlicher Release).
+Stand: **7. Dezember 2026**, Plugin-Version **0.1.1.1** (öffentlicher
+Patch-Release für GitHub/BRAT; das Community-Verzeichnis verlangt `x.y.z`).
 Die Oberfläche ist englisch, weil
 Obsidian-Plugins üblicherweise englische Befehle und Einstellungen haben; die
 Dokumentation ist deutsch.

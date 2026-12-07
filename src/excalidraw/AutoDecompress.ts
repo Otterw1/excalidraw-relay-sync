@@ -143,6 +143,8 @@ export interface AutoDecompressDeps {
   getExcalidrawPlugin(): unknown;
   /** The plugin is loaded, the user's setting is on and Relay is installed. */
   isEnabled(): boolean;
+  /** Current retry limit; defaults to `MAX_AUTOMATIC_RETRIES` when absent. */
+  retryLimit?(): number;
   /**
    * Every view currently open for `path`, or `null` when the drawing is no
    * longer open. Re-read immediately before a save: the `OpenDrawing` a
@@ -341,7 +343,12 @@ export class AutoDecompressor {
 
     const wasConverted = this.converted.has(path);
     if (wasConverted) {
-      if ((this.retries.get(path) ?? 0) >= MAX_AUTOMATIC_RETRIES) {
+      const configuredLimit =
+        this.deps.retryLimit?.() ?? MAX_AUTOMATIC_RETRIES;
+      const retryLimit = Number.isFinite(configuredLimit)
+        ? Math.max(0, Math.trunc(configuredLimit))
+        : MAX_AUTOMATIC_RETRIES;
+      if ((this.retries.get(path) ?? 0) >= retryLimit) {
         return skipped(path, "retry-limit");
       }
       // Only retry when this plugin established the uncompressed save path.

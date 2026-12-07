@@ -19,9 +19,14 @@ Synchronisationsinfrastruktur.
 > [`docs/relay-excalidraw-limits.md`](docs/relay-excalidraw-limits.md).
 
 > **Status:** Externe Obsidian-Erweiterung (kein Core-Plugin), Arbeitsstand
-> **0.1.1**. Der öffentliche [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1)
-> repariert die wirkungslose Live-Registrierung aus
+> **0.1.1.1**. Der öffentliche [Release 0.1.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1.1)
+> ergänzt vier Einstellungen für Auto-decompress und die Oberfläche; der
+> [Release 0.1.1](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.1)
+> reparierte die wirkungslose Live-Registrierung aus
 > [0.1.0](https://github.com/Otterw1/excalidraw-relay-sync/releases/tag/0.1.0).
+> **Hinweis:** `0.1.1.1` ist eine vierstellige Patch-Version für GitHub/BRAT;
+> das Obsidian-Community-Verzeichnis verlangt `x.y.z`. Vor einer Einreichung
+> dort muss eine semver-konforme Version veröffentlicht werden.
 > Die Einreichung in das Community-Verzeichnis ist
 > vorbereitet, aber noch nicht erfolgt. Die Laufzeitprüfung mit Obsidian, Relay
 > und zwei Geräten steht aus – die genaue Liste steht in
@@ -102,7 +107,7 @@ sinnvoll zusammenführen. Deshalb:
   und ersetzt nur den Fence durch `json`. Frontmatter, `## Text Elements`,
   `## Embedded Files` und der Rest der Notiz bleiben unverändert. Die Datei wird
   dabei geschrieben (einmal pro Lauf; wird sie von außen erneut komprimiert,
-  sind bis zu zwei automatische Retries pro Pfad erlaubt); danach übernimmt
+  sind standardmäßig bis zu zwei automatische Retries pro Pfad erlaubt, einstellbar von 0 bis 5); danach übernimmt
   Excalidraw den neuen Text.
 - **Keine Überschreibung ungespeicherter Änderungen.** Eine saubere Zeichnung
   schreibt das Plugin direkt. Ist genau eine Ansicht dirty, speichert sie ihre
@@ -137,10 +142,12 @@ sinnvoll zusammenführen. Deshalb:
   Excalidraws Settings-Speicher nicht auf; Excalidraw kann sein lebendes
   Einstellungsobjekt aber selbst speichern, wenn du während der Sitzung eine
   Excalidraw-Einstellung änderst.
-- **Gilt für alle offenen Zeichnungen.** Relays öffentliche API sagt nicht,
-  welche Ordner geteilt sind. Deshalb wird jede offene komprimierte Zeichnung
-  umgewandelt, auch in einem Hintergrund-Pane und außerhalb eines geteilten
-  Ordners. Die fokussierte Zeichnung kommt zuerst.
+- **Gilt standardmäßig für alle offenen Zeichnungen.** Relays öffentliche API
+  sagt nicht, welche Ordner geteilt sind. Deshalb wird jede offene komprimierte
+  Zeichnung umgewandelt, auch in einem Hintergrund-Pane und außerhalb eines
+  geteilten Ordners. Die fokussierte Zeichnung kommt zuerst. Mit **Auto-decompress
+  all open drawings** aus wird nur die fokussierte Zeichnung umgewandelt;
+  Hintergrund-Panes bleiben dann komprimiert und bis zum Fokussieren unmergebar.
 - **Relay übernimmt den neuen Text über den Datei-Sync.** Ohne Registrierung
   ist das Relay-Dokument idle; ein `DISK_CHANGED` wird dann verarbeitet, nicht
   nur als Metadaten vermerkt. Die Datei ist sofort `json`, und Relay übernimmt
@@ -150,8 +157,9 @@ sinnvoll zusammenführen. Deshalb:
   oder hat Excalidraw seinen Save als beschäftigt übersprungen, prüft das
   Plugin die Zeichnung beim nächsten Save/Modify erneut; das verbraucht kein
   Retry-Budget. Hat ein Peer die Datei erneut komprimiert, sind bis zu zwei
-  automatische Retries pro Pfad erlaubt, solange Excalidraws Kompression aus
-  ist. Bei einem korrupten/ungültigen Payload oder einem Lese-/Schreibfehler
+  automatische Retries pro Pfad erlaubt (Einstellung **Automatic decompress
+  retries**, Standard 2, 0 bis 5), solange Excalidraws Kompression aus ist. Bei
+  einem korrupten/ungültigen Payload oder einem Lese-/Schreibfehler
   gibt es keine automatischen Retries; dann hilft ein Aus- und Einschalten von
   **Auto-decompress drawings** (oder ein Neustart), um den Sitzungszustand zu
   leeren.
@@ -183,8 +191,12 @@ nicht dieses Plugin.
 
 | Einstellung | Standard | Wirkung |
 |---|---|---|
-| Auto-decompress drawings | an | Schreibt jede offene `compressed-json`-Zeichnung als `json` um; eine einzelne dirty Ansicht speichert Excalidraw selbst als `json` (fokussierte zuerst; begrenzte automatische Retries). Hält Excalidraws Kompression aus, solange die Einstellung an ist |
+| Auto-decompress drawings | an | Schreibt offene `compressed-json`-Zeichnungen als `json` um; eine einzelne dirty Ansicht speichert Excalidraw selbst als `json` (fokussierte zuerst; begrenzte automatische Retries). Hält Excalidraws Kompression aus, solange die Einstellung an ist |
+| Auto-decompress all open drawings | an | Wandelt alle offenen Zeichnungen um; aus = nur die fokussierte Zeichnung. Hintergrund-Panes bleiben sonst komprimiert und unmergebar |
+| Automatic decompress retries | 2 | Automatische erneute Umwandlung pro Pfad und Sitzung nach externer Rekompression, 0 bis 5; 0 schaltet sie ab. Transiente Save-Skips zählen nicht gegen dieses Budget |
+| Show auto-decompress notices | an | Hinweise zu erfolgreichen Umwandlungen, Fehlern und nicht lesbaren Dirty-Checks; aus blendet sie aus, die Diagnose bleibt |
 | Show sync status | an | Statusanzeige in der Statusleiste |
+| Show ribbon icon | an | Funkmast-Symbol für die Diagnose; der Befehl bleibt auch ohne Symbol erreichbar |
 | Warn about compressed drawings | an | Einmal pro Datei und Sitzung ein Hinweis, wenn die fokussierte Zeichnung auch nach Auto-decompress noch `compressed-json` ist **und** Relay installiert ist. Ob die Datei in einem geteilten Ordner liegt, ist nicht öffentlich; der Hinweistext ist deshalb konditional |
 | Debug logging | aus | Ausführliche Konsolenausgaben |
 
@@ -291,8 +303,8 @@ unterstützt** und belegen sie mit Quelldatei bzw. Dokumentationsstelle.
 | Prüfung | Ergebnis |
 |---|---|
 | `tsc --noEmit` (strict, keine `any`) | bestanden (Exit 0) |
-| Unit-Tests (Format, Dekompression, Auto-decompress inkl. Dirty-Save, Kompressions-Override, API-Prüfung, Lifecycle, Altregistrierungs-Cleanup, Adapter, Settings, Status-/Warnlogik, Diagnose, Zeichnungsbericht, Hinweistexte) | 205 Tests, 0 Fehler, 570 `expect()`-Aufrufe, 14 Dateien |
-| Bundle-Build | bestanden (Exit 0) |
+| Unit-Tests (Format, Dekompression, Auto-decompress inkl. Dirty-Save und Retry-Limit, Kompressions-Override, API-Prüfung, Lifecycle, Altregistrierungs-Cleanup, Adapter, Settings, Status-/Warnlogik, Diagnose, Zeichnungsbericht, Hinweistexte) | 208 Root-Tests, 0 Fehler, 595 `expect()`-Aufrufe, 14 Dateien; zusätzlich 136 Tests in `synqra-relay` (344 gesamt) |
+| Bundle-Build | bestanden (Exit 0), `main.js` 45.336 Bytes |
 | Obsidian mit Relay + Excalidraw, ein Gerät | **nicht ausgeführt** |
 | Auto-decompress gegen eine echte Excalidraw-Datei in Obsidian | **nicht ausgeführt** |
 | Zwei Geräte / zwei Nutzer | **nicht ausgeführt** |

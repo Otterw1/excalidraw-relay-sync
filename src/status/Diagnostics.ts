@@ -23,6 +23,10 @@ export interface DiagnosticsInput {
   legacyRegistration: TextViewCleanupState;
   warnOnCompressed: boolean;
   autoDecompress: boolean;
+  /** Whether auto-decompress visits every open drawing or only the focused one. */
+  decompressAllOpenDrawings: boolean;
+  /** Automatic re-conversions allowed per path and session. */
+  decompressRetryLimit: number;
   /** Excalidraw's current "Compress Excalidraw JSON in Markdown" value. */
   excalidrawCompression: boolean | null;
   drawing: DiagnosticsDrawing | null;
@@ -66,6 +70,16 @@ export function diagnosticRows(input: DiagnosticsInput): DiagnosticsRow[] {
       value: cleanupText(input.legacyRegistration),
     },
     { label: "Auto-decompress drawings", value: onOff(input.autoDecompress) },
+    {
+      label: "Auto-decompress scope",
+      value: input.decompressAllOpenDrawings
+        ? "all open drawings"
+        : "focused drawing only",
+    },
+    {
+      label: "Automatic decompress retries",
+      value: String(input.decompressRetryLimit),
+    },
     {
       label: "Excalidraw JSON compression",
       value:

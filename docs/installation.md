@@ -2,7 +2,9 @@
 
 Diese Seite beschreibt jede unterstützte Installationsart, die Prüfung nach
 dem ersten Start, Updates und die Deinstallation. Sie gilt für Version
-**0.1.1** (öffentlicher Release).
+**0.1.1.1** (öffentlicher Patch-Release). `0.1.1.1` ist vierstellig und damit
+nicht für das Obsidian-Community-Verzeichnis geeignet; die Installationsarten
+hier beziehen sich auf GitHub/BRAT und die manuelle Installation.
 
 ## 1. Voraussetzungen
 
@@ -22,17 +24,18 @@ Es liest den lokalen Plugin-Zustand, den Dateitext und Relays lokale API.
 | Art | Geeignet für | Automatische Updates | Hinweis |
 |---|---|---|---|
 | Community-Verzeichnis | alle Anwender | ja, über Obsidian | erst nach der Einreichung |
-| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.1 vorhanden; 0.1.0 war **für offene Zeichnungen fehlerhaft**. Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
+| BRAT | Beta-Tester | ja, über BRAT | Release 0.1.1.1 vorhanden; 0.1.0 war **für offene Zeichnungen fehlerhaft**. Ablauf nach BRAT-Dokumentation, hier nicht geprüft 🟡 |
 | Manuell | Offline-Installation, eigene Builds, Mobile | nein | drei Dateien, kein Netzzugriff |
 | Aus dem Quellcode | Entwicklung | nein | braucht Node/npm für den Build und Bun für die Tests |
 
 Welcher Weg derzeit verfügbar ist, führt
 [Veröffentlichung §1](publishing.md#1-aktueller-stand-7-dezember-2026). Die
 Einreichung in das Community-Verzeichnis ist beschrieben und noch offen. Das
-öffentliche Repository mit Release 0.1.1 existiert dagegen, sodass **BRAT**
+öffentliche Repository mit Release 0.1.1.1 existiert dagegen, sodass **BRAT**
 die von ihm verlangten Voraussetzungen erfüllt; den Ablauf selbst hat hier
 niemand in Obsidian ausgeführt 🟡. Die **manuelle Installation** bleibt der Weg
-ohne Netzzugriff.
+ohne Netzzugriff. Für das Community-Verzeichnis ist eine semver-konforme
+Version nötig; die Einreichung ist noch offen.
 
 ## 3. Manuelle Installation
 
@@ -112,7 +115,7 @@ Ablauf:
 
 Das Repository und die Releases sind öffentlich, die drei Assets liegen an
 beiden Releases. **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte
-nicht neu installiert werden; BRAT lädt die neueste Version, derzeit 0.1.1.
+nicht neu installiert werden; BRAT lädt die neueste Version, derzeit 0.1.1.1.
 Alternativ die `main.js` aus diesem Arbeitsstand manuell installieren (§3). Dass
 BRAT aus dem Repository installiert, ist hier **nicht geprüft** 🟡; belegt ist
 nur, dass die von BRAT verlangten Voraussetzungen erfüllt sind. Die Einrichtung
@@ -148,7 +151,7 @@ Ribbon-Leiste. Bei fokussierter Zeichnung erscheinen zusätzlich die
 Zeichnungszeilen. Eine gesunde Installation zeigt sinngemäß:
 
 ```text
-Plugin version: 0.1.1
+Plugin version: 0.1.1.1
 Relay installed: yes
 Relay API: available
 Relay API methods: getUsers, getCurrentUser, registerTextView, unregisterTextView
@@ -158,6 +161,8 @@ Excalidraw installed: yes
 Excalidraw version: <Version>
 Legacy view registration: requested (Relay does not confirm whether a row existed or the view detached)
 Auto-decompress drawings: on
+Auto-decompress scope: all open drawings
+Automatic decompress retries: 2
 Excalidraw JSON compression: off
 Compressed-drawing warning: on
 Live drawing collaboration: not supported by Relay's public API
@@ -183,6 +188,7 @@ Save leer sein kann. ✅ (`src/main.ts`, `docs/excalidraw-api-analysis.md` §1)
 
 Das Diagnosefenster des aktuellen Builds gibt immer `Sync mode`,
 `Legacy view registration`, `Auto-decompress drawings`,
+`Auto-decompress scope`, `Automatic decompress retries`,
 `Excalidraw JSON compression` und `Live cursors` aus. Fehlen diese Zeilen,
 läuft eine ältere `main.js`. Das ältere Plugin konnte eine komprimierte
 Zeichnung dauerhaft überspringen, weil Excalidraw sie beim Öffnen dirty

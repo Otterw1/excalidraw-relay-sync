@@ -8,6 +8,48 @@ All notable changes to this project are documented here. The format follows
 
 Nothing yet.
 
+## [0.1.1.1] - 2026-12-07
+
+Patch release for GitHub/BRAT with four new settings. The four-part version is
+deliberate and is **not** valid for the Obsidian Community directory, which
+requires `x.y.z`; use a semver release before submitting there.
+
+### Added
+
+- **Auto-decompress all open drawings** (default on). Off limits conversion to
+  the focused drawing, so background panes are left untouched but stay
+  compressed and unmergeable until focused.
+- **Automatic decompress retries** (default 2, range 0–5). Controls how many
+  times one path may be re-converted in a session after another client
+  compresses it again; `0` disables automatic re-conversion. Transient
+  Excalidraw save skips do not consume this budget.
+- **Show auto-decompress notices** (default on). Off hides conversion, failure
+  and unreadable-dirty-check notices; diagnostics still record the focused
+  drawing's last attempt.
+- **Show ribbon icon** (default on). Off hides the radio-tower icon; the
+  `Show Relay sync diagnostics` command remains available.
+- Diagnostics rows `Auto-decompress scope` and `Automatic decompress retries`.
+
+### Changed
+
+- `AutoDecompressor` reads the retry limit through `AutoDecompressDeps` on each
+  attempt instead of a fixed constant. The default remains 2; invalid or
+  non-finite values fall back to it, and the settings adapter clamps stored
+  values to whole numbers from 0 to 5.
+- The ribbon icon is added and removed at runtime when the setting changes, not
+  only on the next Obsidian reload.
+
+### Verification
+
+- `bun run typecheck`: exit 0.
+- `bun test tests/*.test.ts`: 208 root tests, 0 failures, 595 `expect()` calls,
+  14 files.
+- `bun test` (including `synqra-relay`): 344 tests, 0 failures, 912
+  `expect()` calls, 27 files.
+- `bun run build`: exit 0, `main.js` 45,336 bytes.
+- Obsidian with Relay and Excalidraw: not executed in this environment; the
+  new controls are unit-tested at the settings and retry-limit level only.
+
 ## [0.1.1] - 2026-12-05
 
 Repairs synchronization for everyone who installed 0.1.0. Version 0.1.0

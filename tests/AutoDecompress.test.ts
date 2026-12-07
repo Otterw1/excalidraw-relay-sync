@@ -174,6 +174,7 @@ function harness(
     enabled?: boolean;
     plugin?: unknown;
     currentViews?: (path: string) => readonly DrawingViewLike[] | null;
+    retryLimit?: () => number;
   } = {},
 ): Harness {
   const vault = new FakeVault(files);
@@ -189,6 +190,7 @@ function harness(
     getExcalidrawPlugin: () => plugin,
     isEnabled: () => enabled,
     currentViews: options.currentViews,
+    retryLimit: options.retryLimit,
     log,
   });
   return {
@@ -1177,6 +1179,43 @@ describe("AutoDecompressor retries", () => {
     expect(limited).toMatchObject({ status: "skipped", reason: "retry-limit" });
     expect(vault.writes).toHaveLength(1 + MAX_AUTOMATIC_RETRIES);
     expect(vault.files.get(PATH)).toContain("compressed-json");
+  });
+
+  test("honors a custom retry limit", async () => {
+    const source = compressedMarkdown();
+    const { vault, decompressor } = harness(
+      { [PATH]: source },
+      { retryLimit: () => 1 },
+    );
+
+    expect((await decompressor.convert(drawing(PATH, false))).retried).toBe(false);
+
+    vault.files.set(PATH, source);
+    const retry = await decompressor.convert(drawing(PATH, false));
+    expect(retry.status).toBe("decompressed");
+    expect(retry.retried).toBe(true);
+
+    vault.files.set(PATH, source);
+    const limited = await decompressor.convert(drawing(PATH, false));
+    expect(limited).toMatchObject({ status: "skipped", reason: "retry-limit" });
+    expect(vault.writes).toHaveLength(2);
+  });
+
+  test("a zero retry limit disables re-conversion", async () => {
+    const source = compressedMarkdown();
+    const { vault, decompressor } = harness(
+      { [PATH]: source },
+      { retryLimit: () => 0 },
+    );
+
+    expect((await decompressor.convert(drawing(PATH, false))).status).toBe(
+      "decompressed",
+    );
+
+    vault.files.set(PATH, source);
+    const limited = await decompressor.convert(drawing(PATH, false));
+    expect(limited).toMatchObject({ status: "skipped", reason: "retry-limit" });
+    expect(vault.writes).toHaveLength(1);
   });
 
   test("does not fight Excalidraw when its compression is back on", async () => {
