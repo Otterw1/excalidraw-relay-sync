@@ -1,74 +1,52 @@
 import { isRecord } from "../utils/records";
 
-/**
- * Persisted plugin settings.
- *
- * `coerceSettings` is deliberately total: a `data.json` written by an older or
- * newer build, or hand-edited by a user, must never be able to break loading.
- *
- * `liveSync` from 0.1.0 is intentionally ignored. That build registered the
- * Excalidraw view type with Relay, but an open Excalidraw view cannot be driven
- * by Relay's text pipeline: its autosave bypasses `TextFileView.requestSave`
- * and its `setViewData` ignores the already-loaded file. The plugin now leaves
- * the view type unregistered and relies on Relay's ordinary document sync.
- */
-export interface RelaySyncSettings {
-  /** Show the compact sync state in the status bar. */
+export interface Settings {
+  /**
+   * Markdown file that carries the Yjs update log. It must live in a folder
+   * Relay shares; Relay's public API cannot tell whether a folder is shared.
+   */
+  transportLogPath: string;
+  /** Open the transport view in the right sidebar on startup. */
+  openTransportOnStart: boolean;
   showStatusBar: boolean;
-  /** Show the ribbon icon that opens the diagnostics window. */
-  showRibbonIcon: boolean;
-  /** Verbose console logging. */
-  debugLogging: boolean;
-  /** Explain why a compressed drawing cannot be merged live. */
-  warnOnCompressed: boolean;
-  /** Convert compressed scenes to plain JSON so Relay can merge the text. */
-  autoDecompress: boolean;
-  /** Convert every open drawing, not only the focused one. */
-  decompressAllOpenDrawings: boolean;
-  /** Show success, failure and unsaved-view notices from auto-decompress. */
-  showConversionNotices: boolean;
-  /** Automatic re-conversions per path and session after an external recompression. */
-  decompressRetryLimit: number;
 }
 
-/** Upper bound for `decompressRetryLimit`; also the settings slider's maximum. */
-export const MAX_DECOMPRESS_RETRY_LIMIT = 5;
-
-export const DEFAULT_SETTINGS: RelaySyncSettings = {
+export const DEFAULT_SETTINGS: Settings = {
+  transportLogPath: "synqra-relay-log.md",
+  openTransportOnStart: true,
   showStatusBar: true,
-  showRibbonIcon: true,
-  debugLogging: false,
-  warnOnCompressed: true,
-  autoDecompress: true,
-  decompressAllOpenDrawings: true,
-  showConversionNotices: true,
-  decompressRetryLimit: 2,
 };
 
-const BOOLEAN_KEYS = [
-  "showStatusBar",
-  "showRibbonIcon",
-  "debugLogging",
-  "warnOnCompressed",
-  "autoDecompress",
-  "decompressAllOpenDrawings",
-  "showConversionNotices",
-] as const satisfies readonly (keyof RelaySyncSettings)[];
+/**
+ * Normalize a user-entered vault path. Backslashes become slashes, leading and
+ * repeated slashes are removed, and a `.md` extension is enforced because the
+ * transport rides on a Markdown text view.
+ */
+export function normalizeLogPath(value: string): string {
+  const collapsed = value
+    .trim()
+    .replaceAll("\\", "/")
+    .replace(/^\/+/, "")
+    .replace(/\/+/g, "/")
+    .replace(/\/+$/, "");
+  if (collapsed.length === 0) return DEFAULT_SETTINGS.transportLogPath;
+  return collapsed.toLowerCase().endsWith(".md") ? collapsed : `${collapsed}.md`;
+}
 
-/** Merge stored data over the defaults, ignoring values of the wrong type. */
-export function coerceSettings(raw: unknown): RelaySyncSettings {
-  const next: RelaySyncSettings = { ...DEFAULT_SETTINGS };
-  if (!isRecord(raw)) return next;
-  for (const key of BOOLEAN_KEYS) {
-    const value = raw[key];
-    if (typeof value === "boolean") next[key] = value;
-  }
-  const retryLimit = raw.decompressRetryLimit;
-  if (typeof retryLimit === "number" && Number.isFinite(retryLimit)) {
-    next.decompressRetryLimit = Math.min(
-      MAX_DECOMPRESS_RETRY_LIMIT,
-      Math.max(0, Math.trunc(retryLimit)),
-    );
-  }
-  return next;
+export function normalizeSettings(raw: unknown): Settings {
+  const record = isRecord(raw) ? raw : {};
+  return {
+    transportLogPath:
+      typeof record.transportLogPath === "string"
+        ? normalizeLogPath(record.transportLogPath)
+        : DEFAULT_SETTINGS.transportLogPath,
+    openTransportOnStart:
+      typeof record.openTransportOnStart === "boolean"
+        ? record.openTransportOnStart
+        : DEFAULT_SETTINGS.openTransportOnStart,
+    showStatusBar:
+      typeof record.showStatusBar === "boolean"
+        ? record.showStatusBar
+        : DEFAULT_SETTINGS.showStatusBar,
+  };
 }

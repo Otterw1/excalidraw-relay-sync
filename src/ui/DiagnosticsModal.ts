@@ -1,42 +1,37 @@
-import { App, Modal, Notice, Setting } from "obsidian";
-import { diagnosticRows, diagnosticsText } from "../status/Diagnostics";
-import type { DiagnosticsInput, DiagnosticsRow } from "../status/Diagnostics";
+import { Modal, Notice, Setting, type App } from "obsidian";
 
-/**
- * The detailed sync state in a real window instead of a notice that scrolls
- * away, with one button that puts the same rows on the clipboard.
- */
 export class DiagnosticsModal extends Modal {
-  private readonly input: DiagnosticsInput;
-
-  constructor(app: App, input: DiagnosticsInput) {
+  constructor(
+    app: App,
+    private readonly text: string,
+  ) {
     super(app);
-    this.input = input;
   }
 
   override onOpen(): void {
-    this.titleEl.setText("Relay sync diagnostics");
-    const rows = diagnosticRows(this.input);
-    for (const row of rows) {
-      new Setting(this.contentEl).setName(row.label).setDesc(row.value);
-    }
+    this.titleEl.setText("Synqra Relay diagnostics");
+    this.contentEl.createEl("pre", {
+      cls: "synqra-relay-diagnostics",
+      text: this.text,
+    });
+
     new Setting(this.contentEl).addButton((button) =>
-      button.setButtonText("Copy diagnostics").onClick(() => {
-        void this.copy(rows);
-      }),
+      button
+        .setButtonText("Copy diagnostics")
+        .setCta()
+        .onClick(async () => {
+          try {
+            await navigator.clipboard.writeText(this.text);
+            new Notice("Synqra Relay: diagnostics copied.");
+          } catch (error) {
+            console.error("[Synqra Relay] copying diagnostics failed", error);
+            new Notice("Synqra Relay: could not copy diagnostics.");
+          }
+        }),
     );
   }
 
   override onClose(): void {
     this.contentEl.empty();
-  }
-
-  private async copy(rows: readonly DiagnosticsRow[]): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(diagnosticsText(rows));
-      new Notice("Diagnostics copied to the clipboard.");
-    } catch {
-      new Notice("Could not copy the diagnostics to the clipboard.");
-    }
   }
 }
