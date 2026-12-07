@@ -1,4 +1,4 @@
-import { Notice, Plugin, TFile } from "obsidian";
+import { Notice, Plugin, TFile, type WorkspaceLeaf } from "obsidian";
 import { ExcalidrawBinding } from "./excalidraw/ExcalidrawBinding";
 import { countExcalidrawViews } from "./excalidraw/ExcalidrawApi";
 import {
@@ -36,6 +36,8 @@ const STATUS_REFRESH_MS = 2000;
  * drawing within this window cancels the clear when the timer fires.
  */
 const IDLE_CLEAR_DELAY_MS = 3000;
+
+export type LogPathSwitchResult = "switched" | "no-view" | "failed";
 
 export default class SynqraRelayPlugin extends Plugin {
   override settings: Settings = DEFAULT_SETTINGS;
@@ -253,46 +255,12 @@ export default class SynqraRelayPlugin extends Plugin {
     if (existing) {
       const openFile = (existing.view as { file?: TFile | null }).file;
       if (openFile?.path !== file.path) {
-        const previousPath = openFile?.path;
-        // The configured path changed while the view was open. Release the old
-        // documents, then reuse the view with the new file.
-        this.binding?.destroy();
-        this.binding = null;
-        this.transport.reset();
-        try {
-          await existing.setViewState({
-            type: RELAY_TRANSPORT_VIEW_TYPE,
-            active: true,
-            state: { file: file.path },
-          });
-        } catch (error) {
-          this.logger.error("switching the transport log failed", error);
-          if (previousPath) {
-            try {
-              await existing.setViewState({
-                type: RELAY_TRANSPORT_VIEW_TYPE,
-                active: true,
-                state: { file: previousPath },
-              });
-              this.settings.transportLogPath = previousPath;
-              await this.saveSettings();
-            } catch (restoreError) {
-              this.logger.error(
-                "restoring the previous transport log failed",
-                restoreError,
-              );
-            }
-          }
-          this.ensureBinding();
-          this.activate();
-          this.updateStatus();
-          new Notice(
-            previousPath
-              ? "Synqra Relay: could not open the new transport log; kept the previous one. Reload Obsidian if the view looks stale."
-              : "Synqra Relay: could not open the transport log. Reload Obsidian and try again.",
-          );
-          return;
-        }
+        const switched = await this.switchTransportLeaf(
+          existing,
+          file.path,
+          openFile?.path,
+        );
+        if (!switched) return;
       }
       await this.app.workspace.revealLeaf(existing);
       this.finishOpening();
@@ -329,6 +297,90 @@ export default class SynqraRelayPlugin extends Plugin {
     }
     await this.app.workspace.revealLeaf(leaf);
     this.finishOpening();
+  }
+
+  /**
+   * Switch an already-open transport view to the configured log, without
+   * revealing the sidebar. Used when the settings path changes so the user
+   * does not have to close and reopen the view.
+   */
+  async applyTransportLogPath(): Promise<LogPathSwitchResult> {
+    const existing =
+      this.app.workspace.getLeavesOfType(RELAY_TRANSPORT_VIEW_TYPE)[0];
+    if (!existing) return "no-view";
+
+    try {
+      const file = await this.ensureLogFile();
+      if (!file) return "failed";
+
+      const openFile = (existing.view as { file?: TFile | null }).file;
+      if (openFile?.path !== file.path) {
+        const switched = await this.switchTransportLeaf(
+          existing,
+          file.path,
+          openFile?.path,
+        );
+        if (!switched) return "failed";
+      }
+      this.finishOpening();
+      return "switched";
+    } catch (error) {
+      this.logger.error("applying the transport log path failed", error);
+      new Notice(
+        "Synqra Relay: could not switch the transport log. See the developer console.",
+      );
+      return "failed";
+    }
+  }
+
+  /**
+   * Reuse `leaf` for `path`. The previous documents are released before the
+   * file changes. On failure the previous file and setting are restored and
+   * the binding is rebuilt, so the open view is never left half-switched.
+   */
+  private async switchTransportLeaf(
+    leaf: WorkspaceLeaf,
+    path: string,
+    previousPath: string | undefined,
+  ): Promise<boolean> {
+    this.binding?.destroy();
+    this.binding = null;
+    this.transport.reset();
+    try {
+      await leaf.setViewState({
+        type: RELAY_TRANSPORT_VIEW_TYPE,
+        active: true,
+        state: { file: path },
+      });
+      return true;
+    } catch (error) {
+      this.logger.error("switching the transport log failed", error);
+      if (previousPath) {
+        try {
+          await leaf.setViewState({
+            type: RELAY_TRANSPORT_VIEW_TYPE,
+            active: true,
+            state: { file: previousPath },
+          });
+          this.settings.transportLogPath = previousPath;
+          await this.saveSettings();
+        } catch (restoreError) {
+          this.logger.error(
+            "restoring the previous transport log failed",
+            restoreError,
+          );
+        }
+      }
+      this.ensureBinding();
+      this.activate();
+      this.updateStatus();
+      new Notice(
+        previousPath
+          ? "Synqra Relay: could not open the new transport log; kept the previous one. Reload Obsidian if the view looks stale."
+          : "Synqra Relay: could not open the transport log. Reload Obsidian and try again.",
+      );
+      return false;
+    }
   }
 
   /** Register the view and bind whatever file is active after opening it. */

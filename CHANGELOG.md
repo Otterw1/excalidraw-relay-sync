@@ -7,7 +7,8 @@ Notable changes to Synqra Relay. The plugin has no tagged release yet.
 ### Added
 
 - **Transport log file** accepts a typed vault path and now suggests vault
-  folders; picking one keeps the current log file name.
+  folders; picking one keeps the current log file name and switches an
+  already-open transport view immediately.
 - **Clear transport log** command and settings button. Compaction replaces the
   append-only history with one full-state Yjs line per drawing, so the file
   stays small without dropping the current scene or touching drawing files.

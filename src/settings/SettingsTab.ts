@@ -71,7 +71,7 @@ export class SettingsTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Transport log file")
       .setDesc(
-        "Markdown file that carries the Yjs updates. Type a path or pick a folder below; the current file name is kept. The path is normalized when you leave the field, and reopening the transport view switches to it. If the file is missing or holds only a header at startup, a same-named log with the transport header elsewhere in the vault is adopted. A file without that header is refused rather than appended to.",
+        "Markdown file that carries the Yjs updates. Type a path or pick a folder below; the current file name is kept. The path is normalized when you leave the field, and an already-open transport view switches to it immediately. If the file is missing or holds only a header at startup, a same-named log with the transport header elsewhere in the vault is adopted. A file without that header is refused rather than appended to.",
       )
       .addText((text) => {
         text
@@ -200,8 +200,17 @@ export class SettingsTab extends PluginSettingTab {
     if (next === this.plugin.settings.transportLogPath) return;
     this.plugin.settings.transportLogPath = next;
     void this.plugin.saveSettings();
-    new Notice(
-      "Synqra Relay: log path saved. Reopen the transport view to switch to it.",
-    );
+    void this.plugin.applyTransportLogPath().then((result) => {
+      if (result === "switched") {
+        new Notice(
+          "Synqra Relay: log path switched in the open transport view.",
+        );
+      } else if (result === "no-view") {
+        new Notice(
+          "Synqra Relay: log path saved. Open the transport view to use it.",
+        );
+      }
+      // A failed switch already explains itself from the plugin.
+    });
   }
 }

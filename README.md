@@ -465,15 +465,15 @@ Commands: **Synqra Relay: Open transport view**, **Show diagnostics**, and
   (log outside a shared folder), the line stays in the local view, is confirmed
   locally, and `Dropped` stays 0; only the other client's missing `Applied
   updates` reveals it.
-- **The log path can be switched through the plugin.** After changing the
-  path, open the transport view again: the plugin releases the active drawing,
-  resets parsed documents even if the old view was closed, and loads the new
-  file. The drawing is rebound on the next file-open or leaf-change. Moving the
-  file to another folder is detected on the next load when the configured path
-  is missing or holds only a stale header, and exactly one same-name log
-  exists. A rename is not detected, so update **Transport log file** instead.
-  Do not move it while a drawing is bound; close Obsidian or reopen the
-  transport view afterwards.
+- **The log path can be switched through the plugin.** Changing it in
+  settings switches an already-open transport view immediately: the plugin
+  releases the active drawing, resets parsed documents, loads the new file and
+  rebinds. With the view closed, the setting applies when the view is opened.
+  Moving the file to another folder is detected on the next load when the
+  configured path is missing or holds only a stale header, and exactly one
+  same-name log exists. A rename is not detected, so update **Transport log
+  file** instead. Do not move the file while a drawing is bound; change the
+  setting so the switch is controlled.
 - **The log is plaintext base64 scene data.** It sits in a shared note. Anyone
   who can read the shared folder can decode the drawing.
 - **One view per drawing is driven.** If the same drawing is open in two panes,
@@ -547,6 +547,8 @@ and create, including a moved log that disappears mid-flow. They still do not
 cover the real Obsidian view lifecycle, the folder picker or Relay.
 
 Tests live in `tests/` at the repository root; `bun test` runs the whole suite.
+For a short manual check of the path picker, **Clear transport log** and the
+idle auto-clear, see [docs/smoke-test.md](docs/smoke-test.md).
 
 ## License
 
