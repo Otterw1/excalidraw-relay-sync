@@ -46,7 +46,7 @@ und [Release your plugin with GitHub Actions](https://docs.obsidian.md/Plugins/R
 | `manifest.json` im Wurzelverzeichnis | `manifest.json` | ✅ |
 | `version` im Format `x.y.z` | `0.1.0` und `0.1.1` sind konform; `0.1.1.1` ist eine vierstellige Patch-Version für den GitHub-Release und **kein gültiges Obsidian-Update**. Manueller GitHub-Download, nicht BRAT/Pluginmanager | ⚠️ |
 | Release-Tag exakt gleich `version` | `0.1.0`/`0.1.1` ohne `v`; `0.1.1.1` folgt derselben Regel | ✅ |
-| Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets an beiden Releases | ✅ |
+| Release-Assets `main.js`, `manifest.json`, `styles.css` | drei Assets an den Releases 0.1.0, 0.1.1 und 0.1.1.1 | ✅ |
 | Beschreibung ≤ 250 Zeichen, endet mit `.` | 101 Zeichen | ✅ |
 | `id` einzigartig, ohne `obsidian` | `excalidraw-relay-sync` | ✅ |
 | Name ohne „Obsidian“, nicht endend auf „Plugin“ | `Excalidraw Relay Sync` | ✅ |
@@ -307,8 +307,8 @@ BRAT kann das Plugin direkt aus dem Repository installieren, sobald ein
 Release existiert. Es liest die Repository-Adresse, lädt das Release und legt
 den Plugin-Ordner an. ✅ ([BRAT](https://github.com/TfTHacker/obsidian42-brat));
 `0.1.1.1` ist wegen `x.y.z` **nicht** als BRAT-Update vorgesehen; für BRAT
-bleibt 0.1.1 die installierbare Version.
-der Ablauf selbst wurde hier nicht in Obsidian ausgeführt 🟡.
+bleibt 0.1.1 die installierbare Version. Der Ablauf selbst wurde hier nicht in
+Obsidian ausgeführt 🟡.
 
 Das ist der schnellste Weg für Beta-Tester, bevor die Directory-Einreichung
 durch ist. Die Release-Assets müssen auch hier stimmen; BRAT ist kein Ersatz

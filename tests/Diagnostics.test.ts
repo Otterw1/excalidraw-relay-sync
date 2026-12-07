@@ -3,7 +3,7 @@ import { diagnosticRows, diagnosticsText } from "../src/status/Diagnostics";
 import type { DiagnosticsInput } from "../src/status/Diagnostics";
 
 const base: DiagnosticsInput = {
-  pluginVersion: "0.1.1",
+  pluginVersion: "0.1.1.1",
   relayInstalled: true,
   relayApiStatus: "available",
   presentMethods: ["getUsers", "getCurrentUser", "registerTextView", "unregisterTextView"],
@@ -23,7 +23,7 @@ const base: DiagnosticsInput = {
 describe("diagnosticRows", () => {
   test("reports the facts the settings tab and notices rely on", () => {
     const values = Object.fromEntries(diagnosticRows(base).map((row) => [row.label, row.value]));
-    expect(values["Plugin version"]).toBe("0.1.1");
+    expect(values["Plugin version"]).toBe("0.1.1.1");
     expect(values["Relay API"]).toBe("available");
     expect(values["Relay user"]).toBe("Anna (u1)");
     expect(values["Excalidraw version"]).toBe("2.20.5");

@@ -118,7 +118,7 @@ Ablauf:
 5. Updates über BRATs Befehl zum Prüfen auf Aktualisierungen.
 
 Das Repository und die Releases sind öffentlich, die drei Assets liegen an
-beiden Releases. **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte
+allen drei Releases (0.1.0, 0.1.1 und 0.1.1.1). **0.1.0 ist für offene Zeichnungen fehlerhaft** und sollte
 nicht neu installiert werden; der neueste Release ist 0.1.1.1. Für BRAT und
 den Pluginmanager bleibt 0.1.1 die installierbare Version, weil `0.1.1.1`
 vierstellig ist. Alternativ die `main.js` aus diesem Arbeitsstand manuell
