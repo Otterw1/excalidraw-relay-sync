@@ -52,6 +52,7 @@ export default class SynqraRelayPlugin extends Plugin {
   private idleClear!: IdleLogClear;
   private clearingLog = false;
   private sawDrawing = false;
+  private pathChangeQueue: Promise<unknown> = Promise.resolve();
 
   override async onload(): Promise<void> {
     this.settings = normalizeSettings(await this.loadData());
@@ -301,11 +302,62 @@ export default class SynqraRelayPlugin extends Plugin {
   }
 
   /**
-   * Switch an already-open transport view to the configured log, without
-   * revealing the sidebar. Used when the settings path changes so the user
-   * does not have to close and reopen the view.
+   * Save a new log path and apply it to an already-open transport view.
+   * Changes are serialized so a second edit cannot overtake the first, and a
+   * refused path restores the previous setting instead of leaving the view on
+   * one log and the settings on another.
    */
-  async applyTransportLogPath(): Promise<LogPathSwitchResult> {
+  changeTransportLogPath(next: string): Promise<LogPathSwitchResult> {
+    const run = this.pathChangeQueue.then(() =>
+      this.changeTransportLogPathNow(next),
+    );
+    // Keep the queue alive after a rejected change; the caller still sees it.
+    this.pathChangeQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private async changeTransportLogPathNow(
+    next: string,
+  ): Promise<LogPathSwitchResult> {
+    const previous = this.settings.transportLogPath;
+    if (next === previous) return await this.applyTransportLogPathNow();
+
+    this.settings.transportLogPath = next;
+    try {
+      await this.saveSettings();
+    } catch (error) {
+      this.logger.error("saving the new transport log path failed", error);
+      this.settings.transportLogPath = previous;
+      new Notice("Synqra Relay: could not save the new log path.");
+      return "failed";
+    }
+
+    let result: LogPathSwitchResult;
+    try {
+      result = await this.applyTransportLogPathNow();
+    } catch (error) {
+      this.logger.error("applying the transport log path failed", error);
+      result = "failed";
+    }
+    if (result === "failed") {
+      this.settings.transportLogPath = previous;
+      try {
+        await this.saveSettings();
+      } catch (error) {
+        this.logger.error("restoring the transport log path failed", error);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Switch an already-open transport view to the configured log, without
+   * revealing the sidebar. The caller has already saved the setting.
+   */
+  private async applyTransportLogPathNow(): Promise<LogPathSwitchResult> {
     const existing =
       this.app.workspace.getLeavesOfType(RELAY_TRANSPORT_VIEW_TYPE)[0];
     if (!existing) return "no-view";

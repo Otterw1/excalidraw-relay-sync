@@ -26,10 +26,12 @@ diagnostics** handy.
 
 ## 2. Clear log command
 
-1. Close every Excalidraw pane; leave the transport view open.
-2. Run **Synqra Relay: Clear transport log**.
-3. Expected: a "transport log compacted" notice; `Data lines` equals the
-   compacted count (`Drawings in log`); `Drawings in log` is unchanged;
+1. Close every Excalidraw pane; leave the transport view open. Wait 5 seconds
+   so the last line is confirmed.
+2. Run **Synqra Relay: Clear transport log**. If it says a line is still
+   unconfirmed, wait and run it again.
+3. Expected: a "transport log compacted" notice; `Data lines` drops to one per
+   drawing with state (`Drawings in log`); `Drawings in log` is unchanged;
    `Pending batches` is 0; unreadable/retried/dropped counts do not rise.
 4. Reopen the drawing: the scene is intact.
 5. Close the transport view, run the command again, and confirm it refuses with
@@ -49,14 +51,12 @@ diagnostics** handy.
 | Field | Setup | Path switch | Clear log | Auto-clear |
 |---|---|---|---|---|
 | `Log file` | | | | |
-| `View` | | | | |
 | `Log loaded` | | | | |
 | `Data lines` | | | | |
 | `Drawings in log` | | | | |
 | `Applied updates` | | | | |
 | `Pending batches` | | | | |
 | `Unreadable lines` | | | | |
-| `Retried lines` | | | | |
 | `Dropped lines` | | | | |
 | `Auto-clear` | | | | |
 

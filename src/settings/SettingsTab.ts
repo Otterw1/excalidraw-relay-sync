@@ -199,19 +199,22 @@ export class SettingsTab extends PluginSettingTab {
     this.draftLogPath = null;
     const next = normalizeLogPath(draft);
     if (next === this.plugin.settings.transportLogPath) return;
-    this.plugin.settings.transportLogPath = next;
-    void this.plugin.saveSettings();
-    void this.plugin.applyTransportLogPath().then((result) => {
-      if (result === "switched") {
-        new Notice(
-          "Synqra Relay: log path switched in the open transport view.",
-        );
-      } else if (result === "no-view") {
-        new Notice(
-          "Synqra Relay: log path saved. Open the transport view to use it.",
-        );
-      }
-      // A failed switch already explains itself from the plugin.
-    });
+    void this.plugin
+      .changeTransportLogPath(next)
+      .then((result) => {
+        if (result === "switched") {
+          new Notice(
+            "Synqra Relay: log path switched in the open transport view.",
+          );
+        } else if (result === "no-view") {
+          new Notice(
+            "Synqra Relay: log path saved. Open the transport view to use it.",
+          );
+        }
+        // A failed change already explains itself from the plugin.
+      })
+      .catch((error: unknown) => {
+        console.error("Synqra Relay: changing the log path failed", error);
+      });
   }
 }
