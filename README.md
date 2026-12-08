@@ -247,8 +247,15 @@ clear.
 protection: a deliberate clear is your statement that the other clients are
 idle. Local backups make a mistaken clear recoverable on this device, but they
 cannot recover an edit that existed only in another device's unsent Relay
-buffer. A full multi-device compaction protocol (epochs and acknowledgements)
-is future work, not part of this release.
+buffer. The log now repairs its own unsent history: each drawing is summarised
+with its Yjs delete set, and an edit, tombstone or pending update whose line a
+resync removed is published again from this device's copy. That recovers the
+losses a resync can cause on a device that still holds the state, including the
+tombstone that used to resurrect a deleted element. It does not make a clear
+safe: a clear on another device can still replace the log before that device
+repairs it. Epochs, acknowledgements and the fenced clear are still designed,
+not shipped, in [docs/compaction-protocol.md](docs/compaction-protocol.md).
+The rules above still apply.
 
 A compaction does not shrink the drawing files and does not remove elements:
 the current scene and its tombstones stay in the snapshot. It does remove the
@@ -485,9 +492,12 @@ chooser. Backups are stored under
   no drawing is open** is off by default) and available on demand through
   **Clear transport log**. It cannot see other devices: if another client is
   mid-session, its unsent history can be replaced by this device's snapshot, so
-  clear when the other clients are idle. Every clear writes and verifies a
-  local backup, verifies the compacted text against the live documents, and
-  rolls back when the view does not hold it. The append-only history is
+  clear when the other clients are idle. The summaries and the repair pass are
+  shipped, so a lost line is published again; the fenced clear that would close
+  this gap is designed, not shipped. See
+  [docs/compaction-protocol.md](docs/compaction-protocol.md). Every clear
+  writes and verifies a local backup, verifies the compacted text against the
+  live documents, and rolls back when the view does not hold it. The append-only history is
   discarded; the drawing files are unchanged.
 - **Backups are local to this device.** They are written to the plugin's
   configuration folder, which normally sits outside the folders Relay shares;
@@ -585,7 +595,10 @@ bun test            # unit tests
 npm run build       # typecheck + minified main.js
 ```
 
-The 212 tests cover the log codec, transport batching, full replay and
+The 226 tests cover the log codec, document summaries with delete sets and
+struct ranges, the unsent check and repair scheduling (including retry
+exhaustion, a lost earlier update and reopening a closed view), transport
+batching, full replay and
 suffix-only ingestion, document retention, source switching, corrupt-update
 skipping, dropped-line retry/counting, close-mid-retry pausing, reset, element
 reconciliation, remote-winner tracking, API inspection, settings

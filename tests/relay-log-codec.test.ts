@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import {
+  CONTROL_DOC_ID,
   LOG_HEADER,
   decodeDocId,
   encodeDocId,
   encodeLine,
+  isControlDoc,
   parseLog,
   planReplay,
 } from "../src/relay/RelayLogCodec";
@@ -16,6 +18,19 @@ describe("document ids", () => {
 
   test("rejects malformed base64", () => {
     expect(decodeDocId("%%%")).toBeNull();
+  });
+});
+
+describe("control document", () => {
+  test("has a reserved id that a vault path cannot collide with", () => {
+    // A NUL byte cannot occur in an Obsidian vault path.
+    expect(CONTROL_DOC_ID.startsWith("\u0000")).toBe(true);
+    expect(isControlDoc(CONTROL_DOC_ID)).toBe(true);
+    expect(isControlDoc("Drawings/a.excalidraw.md")).toBe(false);
+    expect(encodeDocId(CONTROL_DOC_ID)).toBe(
+      "AHN5bnFyYS1yZWxheS9jb250cm9s",
+    );
+    expect(decodeDocId(encodeDocId(CONTROL_DOC_ID))).toBe(CONTROL_DOC_ID);
   });
 });
 

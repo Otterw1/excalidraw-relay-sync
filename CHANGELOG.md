@@ -35,6 +35,29 @@ Notable changes to Synqra Relay. The plugin has no tagged release yet.
 - **Clear transport log** command and settings button. Compaction replaces the
   append-only history with one full-state Yjs line per drawing, so the file
   stays small without dropping the current scene or touching drawing files.
+- **Unsent-history repair.** Every loaded drawing is summarised with its Yjs
+  delete set and struct ranges rather than only a state vector. A line that a
+  resync removes is republished from the drawing instead of being lost: a
+  local edit, a tombstone (which used to resurrect a deleted element), a
+  pending struct whose line was lost, or an earlier update whose later line
+  survived (the state vector's maximum used to hide that hole). It cannot
+  supply a dependency that never arrived; such a document stays unresolved and
+  is reported. A repair that cannot be confirmed after four attempts is
+  reported instead of retried forever.
+  Epochs, peer acknowledgements and the coordinated clear are still
+  design-only.
+
+### Documented
+
+- **Multi-device compaction protocol (phase 1 shipped; clear protocol design
+  only).** [docs/compaction-protocol.md](docs/compaction-protocol.md) specifies
+  epochs, acknowledgements, the repair of a device's unsent history, and the
+  decision rules for a clear when another device has not acknowledged it. The
+  summaries, delete sets and repair pass are implemented; epochs,
+  acknowledgements and the coordinated clear remain a design for a later
+  release, so the plugin still clears with local backups and no peer
+  knowledge. The protocol state rides in a reserved Yjs document inside the
+  log, so the line format is unchanged.
 
 ### Changed
 

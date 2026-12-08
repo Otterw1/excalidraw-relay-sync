@@ -83,6 +83,11 @@ describe("diagnosticsText", () => {
       skipped: 0,
       retries: 0,
       dropped: 0,
+      repaired: 2,
+      stuckRepairs: 1,
+      unsentDocuments: 0,
+      unsentTombstones: 0,
+      unsentUnresolved: 0,
       pending: 0,
       clearLogWhenIdle: true,
       backupCount: 2,
@@ -94,6 +99,11 @@ describe("diagnosticsText", () => {
     expect(text).toContain("not verified by this panel");
     expect(text).toContain("Auto-clear: on (enabled in settings)");
     expect(text).toContain("Backups: 2 local for this log, 1 unreadable");
+    expect(text).toContain("Repaired lines: 2");
+    expect(text).toContain(
+      "Unsent history: 0 documents, 0 tombstone ranges, 0 unresolved",
+    );
+    expect(text).toContain("Stuck repairs: 1");
     expect(text).toContain("Latest backup: 2026-12-07 12:03:04");
     expect(text).toContain("before a clear");
   });
@@ -124,5 +134,8 @@ describe("diagnosticsText", () => {
     expect(text).toContain("Auto-clear: off (multi-device safe default)");
     expect(text).toContain("Backups: 0 local for this log");
     expect(text).toContain("Latest backup: none");
+    expect(text).toContain(
+      "Unsent history: unknown (transport log not loaded)",
+    );
   });
 });

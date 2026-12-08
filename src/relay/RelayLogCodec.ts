@@ -23,6 +23,20 @@ export interface LogRecord {
 export const LOG_HEADER =
   "<!-- synqra-relay transport v1 - do not edit; Yjs updates follow -->";
 
+/**
+ * Reserved document id for the compaction protocol's own state.
+ *
+ * A NUL byte cannot occur in an Obsidian vault path, so this document can
+ * never collide with a drawing. It travels as an ordinary record, which keeps
+ * the line grammar unchanged and lets old clients snapshot it without knowing
+ * what it means.
+ */
+export const CONTROL_DOC_ID = "\u0000synqra-relay/control";
+
+export function isControlDoc(docId: string): boolean {
+  return docId === CONTROL_DOC_ID;
+}
+
 const LINE_RE = /^<!--synqra-relay:([A-Za-z0-9_-]+):u:([A-Za-z0-9+/=]+)-->$/;
 
 function bytesToBase64(bytes: Uint8Array): string {

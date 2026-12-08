@@ -13,6 +13,14 @@ export interface DiagnosticsInput {
   skipped: number;
   retries: number;
   dropped: number;
+  /** Local lines published by the repair pass this session. */
+  repaired?: number;
+  /** Documents whose repair budget was exhausted. */
+  stuckRepairs?: number;
+  /** Documents the log does not fully carry. */
+  unsentDocuments?: number;
+  unsentTombstones?: number;
+  unsentUnresolved?: number;
   pending: number;
   clearLogWhenIdle: boolean;
   backupCount: number;
@@ -24,6 +32,13 @@ export interface DiagnosticsInput {
 }
 
 export function diagnosticsText(input: DiagnosticsInput): string {
+  const unsent =
+    input.unsentDocuments === undefined
+      ? "  Unsent history: unknown (transport log not loaded)"
+      : `  Unsent history: ${input.unsentDocuments} documents, ${
+          input.unsentTombstones ?? 0
+        } tombstone ranges, ${input.unsentUnresolved ?? 0} unresolved`;
+
   return [
     `Synqra Relay ${input.version} (fork of Synqra 0.1.7)`,
     "",
@@ -47,6 +62,9 @@ export function diagnosticsText(input: DiagnosticsInput): string {
     `  Unreadable lines: ${input.skipped}`,
     `  Retried lines: ${input.retries}`,
     `  Dropped lines: ${input.dropped}`,
+    `  Repaired lines: ${input.repaired ?? 0}`,
+    unsent,
+    `  Stuck repairs: ${input.stuckRepairs ?? 0}`,
     `  Drawings in log: ${input.docs}`,
     `  Auto-clear: ${
       input.clearLogWhenIdle

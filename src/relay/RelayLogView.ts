@@ -170,6 +170,8 @@ export class RelayLogView extends TextFileView implements TransportSink {
         `Unreadable lines: ${stats.skipped}`,
         `Retried lines: ${stats.retries}`,
         `Dropped lines: ${stats.dropped}`,
+        `Repaired lines: ${stats.repaired}`,
+        `Stuck repairs: ${stats.stuckRepairs}`,
         `Pending: ${stats.pending}`,
       ].join("\n"),
     );

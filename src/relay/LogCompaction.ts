@@ -22,7 +22,7 @@ export interface CompactedLog {
  * An empty document encodes to two bytes. Spending a log line on it would
  * make every idle compaction look busy and gain nothing.
  */
-const EMPTY_UPDATE_BYTES = 2;
+export const EMPTY_UPDATE_BYTES = 2;
 
 /**
  * Replace an append-only history with one full-state update per document.

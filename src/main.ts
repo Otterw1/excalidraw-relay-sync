@@ -98,6 +98,17 @@ export default class SynqraRelayPlugin extends Plugin {
       }
     }
     this.transport = new RelayTransport();
+    this.transport.onRepairStuck = (docId, reason) => {
+      this.logger.warn(
+        `publishing unsent history for "${docId}" stopped (${reason})`,
+      );
+      new Notice(
+        reason === "unresolved"
+          ? `Synqra Relay: history for "${docId}" is waiting for an update that has not arrived. If another device clears the log now, that history can be lost.`
+          : `Synqra Relay: could not publish missing history for "${docId}". Deleted elements may reappear; check the transport view and Relay.`,
+        12000,
+      );
+    };
     this.backups = new CompactionBackups(
       new AdapterBackupStorage(
         this.app.vault.adapter,
@@ -625,6 +636,16 @@ export default class SynqraRelayPlugin extends Plugin {
   private async openDiagnostics(): Promise<void> {
     const relay = inspectRelay(this.app);
     const stats = this.transport.stats();
+    // A closed or loading view cannot answer for the log's current state.
+    const states = stats.loaded ? this.transport.documentStates() : null;
+    const unsent = states?.filter((state) => !state.unsent.empty) ?? [];
+    const unsentTombstones = unsent.reduce(
+      (total, state) => total + state.unsent.tombstones.length,
+      0,
+    );
+    const unsentUnresolved = unsent.filter(
+      (state) => state.unsent.unresolved,
+    ).length;
     let backupCount = 0;
     let backupUnreadable = 0;
     let backupLatest: string | null = null;
@@ -662,6 +683,11 @@ export default class SynqraRelayPlugin extends Plugin {
       skipped: stats.skipped,
       retries: stats.retries,
       dropped: stats.dropped,
+      repaired: stats.repaired,
+      stuckRepairs: stats.stuckRepairs,
+      unsentDocuments: states ? unsent.length : undefined,
+      unsentTombstones: states ? unsentTombstones : undefined,
+      unsentUnresolved: states ? unsentUnresolved : undefined,
       pending: stats.pending,
       clearLogWhenIdle: this.settings.clearLogWhenIdle,
       backupCount,

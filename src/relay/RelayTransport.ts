@@ -1,6 +1,18 @@
 import * as Y from "yjs";
 import { mergeLogText } from "./CompactionBackup";
 import {
+  createStateSummary,
+  mergeStateSummary,
+  repairUpdate,
+  summarizeDoc,
+  summarizeUpdate,
+  unsentSet,
+  type DocSummary,
+  type StateSummary,
+  type UnsentSet,
+} from "./CompactionProtocol";
+import {
+  EMPTY_UPDATE_BYTES,
   buildCompactedLog,
   verifyCompactedLog,
   type CompactableDoc,
@@ -84,8 +96,35 @@ export interface TransportStats {
   skipped: number;
   retries: number;
   dropped: number;
+  repaired: number;
+  stuckRepairs: number;
   loaded: boolean;
   sinkOpen: boolean;
+}
+
+/** `S(d)` and `U(d)` for one document, for diagnostics and tests. */
+export interface DocumentState {
+  docId: string;
+  summary: DocSummary;
+  unsent: UnsentSet;
+}
+
+export type RepairFailure = "unresolved" | "unconfirmed";
+
+export interface RepairOptions {
+  /** Ignore the per-document backoff; used by an ack or a manual check. */
+  force?: boolean;
+}
+
+export interface RepairResult {
+  /** Documents whose delta was appended and confirmed in the view. */
+  published: string[];
+  /** Documents that still have state the text does not carry. */
+  unsent: string[];
+  /** Documents whose repair budget was exhausted; they are not retried. */
+  stuck: string[];
+  /** Documents skipped because of backoff, a closed view or a pending batch. */
+  deferred: number;
 }
 
 interface Waiter {
@@ -97,6 +136,16 @@ interface Waiter {
 interface OutboxLine {
   line: string;
   key: string | null;
+  docId: string | null;
+}
+
+interface RepairState {
+  /** Local monotonic time before which the next attempt is deferred. */
+  nextAt: number;
+  /** Timestamps of failed attempts inside the attempt window. */
+  attempts: number[];
+  /** The attempt budget was exhausted; the document is not retried. */
+  stuck: boolean;
 }
 
 interface UnconfirmedLine {
@@ -113,6 +162,11 @@ const MAX_SEEN_KEYS = 20_000;
 const MAX_RETRIES = 3;
 /** Give Relay's resync a beat to finish before re-appending a lost line. */
 const LOST_LINE_RETRY_MS = 100;
+/** Let a fresh batch flush and its line settle before checking for repairs. */
+const REPAIR_QUIET_MS = 1200;
+const REPAIR_BACKOFF_MS = 5000;
+const REPAIR_ATTEMPT_WINDOW_MS = 60_000;
+const REPAIR_MAX_ATTEMPTS = 3;
 
 /**
  * Per-document Yjs documents whose updates travel through a Relay-synced text
@@ -133,6 +187,10 @@ export class RelayTransport {
   private readonly unconfirmed = new Map<string, UnconfirmedLine>();
   private readonly corrupt = new Map<string, Set<string>>();
   private readonly waiters: Waiter[] = [];
+  private readonly textSummaries = new Map<string, StateSummary>();
+  private readonly recordSummaries = new Map<string, StateSummary | null>();
+  private readonly repairStates = new Map<string, RepairState>();
+  private readonly warnedRepair = new Set<string>();
 
   private sink: TransportSink | null = null;
   private sourcePath: string | null = null;
@@ -147,11 +205,22 @@ export class RelayTransport {
   private skipped = 0;
   private retries = 0;
   private dropped = 0;
+  private repairCount = 0;
+  private stuckRepairs = 0;
+  private repairCheckTimer: ReturnType<typeof setTimeout> | null = null;
+  private repairNeeded = false;
   private loaded = false;
+
+  /**
+   * Called once per document whose unsent history cannot be published. The
+   * transport has no UI, so the plugin turns this into a notice.
+   */
+  onRepairStuck: ((docId: string, reason: RepairFailure) => void) | null = null;
 
   constructor(
     private readonly batchMs = 50,
     private readonly retryMs = 1500,
+    private readonly repairQuietMs = REPAIR_QUIET_MS,
   ) {}
 
   /** A copy of the session documents, for full-state log compaction. */
@@ -161,6 +230,117 @@ export class RelayTransport {
       docs.push({ docId, doc: handle.doc });
     }
     return docs;
+  }
+
+  /** `S(d)` and `U(d)` for every document this session holds. */
+  documentStates(): DocumentState[] {
+    const states: DocumentState[] = [];
+    for (const docId of this.docs.keys()) {
+      const state = this.documentState(docId);
+      if (state) states.push(state);
+    }
+    return states;
+  }
+
+  /** `S(d)` and `U(d)` for one document, or null when it is not loaded. */
+  documentState(docId: string): DocumentState | null {
+    const handle = this.docs.get(docId);
+    if (!handle) return null;
+    const summary = summarizeDoc(handle.doc);
+    const text = this.textSummaries.get(docId) ?? createStateSummary();
+    return { docId, summary, unsent: unsentSet(summary, text) };
+  }
+
+  /**
+   * Publish a delta for every document whose state the log does not carry.
+   *
+   * One `Y.encodeStateAsUpdate` against the text's summary is the whole pass.
+   * It does not run while the view is closed, and it skips a document whose
+   * batch has not been flushed yet. A document that cannot be published after
+   * four attempts in a minute is reported once and left alone.
+   */
+  repair(options: RepairOptions = {}): RepairResult {
+    const result: RepairResult = {
+      published: [],
+      unsent: [],
+      stuck: [],
+      deferred: 0,
+    };
+    if (this.destroyed || !this.sink || !this.loaded) {
+      result.deferred = this.docs.size;
+      return result;
+    }
+
+    const now = performance.now();
+    for (const [docId, handle] of this.docs) {
+      const summary = summarizeDoc(handle.doc);
+      const text = this.textSummaries.get(docId) ?? createStateSummary();
+      const unsent = unsentSet(summary, text);
+      if (unsent.empty) {
+        this.repairStates.delete(docId);
+        continue;
+      }
+      result.unsent.push(docId);
+
+      if (this.pending.has(docId)) {
+        result.deferred += 1;
+        continue;
+      }
+
+      const state = this.repairState(docId);
+      if (state.stuck) {
+        result.stuck.push(docId);
+        continue;
+      }
+      if (!options.force && now < state.nextAt) {
+        result.deferred += 1;
+        continue;
+      }
+
+      const delta = repairUpdate(handle.doc, text);
+      if (delta.length <= EMPTY_UPDATE_BYTES) {
+        // An unresolved document whose pending struct is already in the text
+        // has nothing this device can publish: only the missing dependency
+        // could resolve it. Count the pass so a permanent case becomes a
+        // warning instead of a silent loop.
+        this.noteRepairFailure(docId, state, now, "unresolved");
+        if (state.stuck) result.stuck.push(docId);
+        continue;
+      }
+
+      if (this.publishRepair(docId, delta)) {
+        state.attempts = [];
+        state.stuck = false;
+        state.nextAt = now + REPAIR_BACKOFF_MS;
+        this.repairCount += 1;
+        result.published.push(docId);
+
+        // A published delta clears a gap, but an unresolved document stays
+        // unsent even after its pending struct is in the text: only the
+        // missing dependency can clear it.
+        const after = this.textSummaries.get(docId) ?? createStateSummary();
+        if (unsentSet(summary, after).empty) {
+          const index = result.unsent.indexOf(docId);
+          if (index >= 0) result.unsent.splice(index, 1);
+        }
+      } else {
+        this.noteRepairFailure(docId, state, now, "unconfirmed");
+        if (state.stuck) result.stuck.push(docId);
+      }
+    }
+
+    // A document that is still unsent may resolve on its own, or may need
+    // another attempt; check again after the backoff. Stuck documents are not
+    // rescheduled, so a permanent failure warns once instead of looping.
+    if (
+      this.sink &&
+      this.loaded &&
+      result.unsent.some((docId) => !result.stuck.includes(docId))
+    ) {
+      this.requestRepairCheck(REPAIR_BACKOFF_MS);
+    }
+
+    return result;
   }
 
   /**
@@ -342,6 +522,10 @@ export class RelayTransport {
       // Closing the view is not a lost line: there is no text to inspect, and
       // the view's onClose save is the confirmation. Pause instead of retrying
       // into the outbox, which would duplicate the line on reopen.
+      if (this.repairCheckTimer !== null) {
+        clearTimeout(this.repairCheckTimer);
+        this.repairCheckTimer = null;
+      }
       for (const entry of this.unconfirmed.values()) {
         this.clearConfirmation(entry);
       }
@@ -355,6 +539,10 @@ export class RelayTransport {
     // The new view has not loaded its file yet. Do not let a binding resolve
     // against documents from the previous view or log.
     this.loaded = false;
+    // A reopened view is a fresh chance to publish. Forget the failures so a
+    // document that was reported stuck can be retried; keep the notice set so
+    // the same document does not warn again.
+    this.repairStates.clear();
   }
 
   /** Only clear the sink when `sink` is still the active view. */
@@ -392,6 +580,7 @@ export class RelayTransport {
     this.drainOutbox();
     this.resumeConfirmations();
     if (this.pending.size > 0) this.scheduleFlush();
+    if (this.repairNeeded) this.requestRepairCheck();
   }
 
   /**
@@ -416,8 +605,9 @@ export class RelayTransport {
         ? text.slice(this.lastText.length)
         : null;
     const parsed = parseLog(suffix ?? text);
+    const fullParse = suffix === null;
 
-    if (suffix === null) {
+    if (fullParse) {
       this.lineCount = parsed.records.length;
       this.skipped = parsed.skipped;
       for (const record of parsed.records) {
@@ -473,6 +663,10 @@ export class RelayTransport {
           try {
             Y.applyUpdate(handle.doc, record.update, REMOTE_ORIGIN);
             this.applied += 1;
+            if (!fullParse) {
+              const summary = this.summariseRecord(record.key, record.update);
+              if (summary) this.addTextSummary(docId, summary);
+            }
           } catch {
             // A grammatically valid line can still carry truncated or corrupt
             // Yjs bytes. Skip it, count it, and keep the rest of the log.
@@ -482,6 +676,14 @@ export class RelayTransport {
           }
         }
       }, REMOTE_ORIGIN);
+    }
+
+    if (fullParse) {
+      // A full parse can lose records that a resync removed. Rebuild what the
+      // text carries from the parsed records, then check whether anything the
+      // documents still hold has to be published again.
+      this.rebuildTextSummaries(parsed.records);
+      this.requestRepairCheck();
     }
 
     if (clear && !this.loaded) {
@@ -518,6 +720,8 @@ export class RelayTransport {
       skipped: this.skipped,
       retries: this.retries,
       dropped: this.dropped,
+      repaired: this.repairCount,
+      stuckRepairs: this.stuckRepairs,
       loaded: this.loaded,
       sinkOpen: this.sink?.isOpen() ?? false,
     };
@@ -614,9 +818,13 @@ export class RelayTransport {
     this.lineCount = records.length;
     this.skipped = 0;
     this.corrupt.clear();
+    this.textSummaries.clear();
+    this.repairStates.clear();
+    this.repairNeeded = false;
 
     // The snapshot lines are our own state. Mark them seen so Relay's echo
-    // does not count them as remote updates applied from the log.
+    // does not count them as remote updates applied from the log, and rebuild
+    // `T` from the snapshot: the first post-clear unsent check must be empty.
     this.seen.clear();
     for (const record of records) {
       let seen = this.seen.get(record.docId);
@@ -625,6 +833,8 @@ export class RelayTransport {
         this.seen.set(record.docId, seen);
       }
       seen.add(record.key);
+      const summary = this.summariseRecord(record.key, record.update);
+      if (summary) this.addTextSummary(record.docId, summary);
     }
   }
 
@@ -657,10 +867,12 @@ export class RelayTransport {
 
   private appendUpdate(path: string, update: Uint8Array): void {
     const key = encodeUpdate(update);
+    const summary = this.summariseRecord(key, update);
     this.markSeen(path, key);
     const line = encodeLine(path, update);
-    if (this.append(line, key)) {
+    if (this.append(line, key, path)) {
       this.trackLocalLine(key, line);
+      if (summary) this.addTextSummary(path, summary);
     }
   }
 
@@ -675,7 +887,11 @@ export class RelayTransport {
   }
 
   /** Returns true when the sink accepted the line immediately. */
-  private append(line: string, key: string | null): boolean {
+  private append(
+    line: string,
+    key: string | null,
+    docId: string | null = null,
+  ): boolean {
     if (this.sink) {
       try {
         this.sink.append(line);
@@ -685,7 +901,7 @@ export class RelayTransport {
         // The view could not take the line; keep it for the next drain.
       }
     }
-    this.outbox.push({ line, key });
+    this.outbox.push({ line, key, docId });
     return false;
   }
 
@@ -699,6 +915,119 @@ export class RelayTransport {
     if (this.sink) this.lastText = this.sink.text();
   }
 
+  private summariseRecord(
+    key: string,
+    update: Uint8Array,
+  ): StateSummary | null {
+    const cached = this.recordSummaries.get(key);
+    if (cached !== undefined) return cached;
+
+    let summary: StateSummary | null = null;
+    try {
+      summary = summarizeUpdate(update);
+    } catch {
+      // A corrupt record is already counted by ingest; it contributes nothing.
+      summary = null;
+    }
+    if (this.recordSummaries.size >= MAX_SEEN_KEYS) {
+      this.recordSummaries.clear();
+    }
+    this.recordSummaries.set(key, summary);
+    return summary;
+  }
+
+  private addTextSummary(docId: string, summary: StateSummary): void {
+    let text = this.textSummaries.get(docId);
+    if (!text) {
+      text = createStateSummary();
+      this.textSummaries.set(docId, text);
+    }
+    mergeStateSummary(text, summary);
+  }
+
+  private rebuildTextSummaries(records: readonly LogRecord[]): void {
+    this.textSummaries.clear();
+    for (const record of records) {
+      if (this.isCorrupt(record)) continue;
+      const summary = this.summariseRecord(record.key, record.update);
+      if (summary) this.addTextSummary(record.docId, summary);
+    }
+  }
+
+  private refreshTextSummaries(): void {
+    const sink = this.sink;
+    const text = sink ? this.readText(sink) : null;
+    if (text === null) return;
+    const parsed = parseLog(text);
+    this.lineCount = parsed.records.length;
+    this.rebuildTextSummaries(parsed.records);
+  }
+
+  private repairState(docId: string): RepairState {
+    const existing = this.repairStates.get(docId);
+    if (existing) return existing;
+    const state: RepairState = { nextAt: 0, attempts: [], stuck: false };
+    this.repairStates.set(docId, state);
+    return state;
+  }
+
+  private noteRepairFailure(
+    docId: string,
+    state: RepairState,
+    now: number,
+    reason: RepairFailure,
+  ): void {
+    state.attempts.push(now);
+    state.attempts = state.attempts.filter(
+      (at) => now - at < REPAIR_ATTEMPT_WINDOW_MS,
+    );
+    state.nextAt = now + REPAIR_BACKOFF_MS;
+    if (state.attempts.length <= REPAIR_MAX_ATTEMPTS || state.stuck) return;
+
+    state.stuck = true;
+    this.stuckRepairs += 1;
+    if (this.warnedRepair.has(docId)) return;
+    this.warnedRepair.add(docId);
+    this.onRepairStuck?.(docId, reason);
+  }
+
+  private publishRepair(docId: string, update: Uint8Array): boolean {
+    const key = encodeUpdate(update);
+    const summary = this.summariseRecord(key, update);
+    const line = encodeLine(docId, update);
+    this.markSeen(docId, key);
+    if (!this.append(line, key, docId)) return false;
+    this.trackLocalLine(key, line);
+
+    const text = this.sink ? this.readText(this.sink) : null;
+    if (text === null || !text.includes(line)) {
+      // The view accepted the call but does not hold the line. `append`
+      // already counted it, so correct the count to what the text really
+      // holds, rebuild `T`, and let the repair budget decide when to stop.
+      if (text !== null) {
+        const parsed = parseLog(text);
+        this.lineCount = parsed.records.length;
+        this.rebuildTextSummaries(parsed.records);
+      }
+      return false;
+    }
+
+    if (summary) this.addTextSummary(docId, summary);
+    return true;
+  }
+
+  private requestRepairCheck(delayMs = this.repairQuietMs): void {
+    if (this.destroyed) return;
+    this.repairNeeded = true;
+    if (this.repairCheckTimer !== null) return;
+    this.repairCheckTimer = setTimeout(() => {
+      this.repairCheckTimer = null;
+      if (!this.repairNeeded || this.destroyed) return;
+      this.repairNeeded = false;
+      this.repair();
+    }, Math.max(0, delayMs));
+  }
+
   private drainOutbox(): void {
     const sink = this.sink;
     if (!sink) return;
@@ -710,7 +1039,13 @@ export class RelayTransport {
         sink.append(entry.line);
         this.outbox.shift();
         this.noteLocalAppend();
-        if (entry.key) this.trackLocalLine(entry.key, entry.line);
+        if (entry.key) {
+          this.trackLocalLine(entry.key, entry.line);
+          if (entry.docId) {
+            const summary = this.recordSummaries.get(entry.key);
+            if (summary) this.addTextSummary(entry.docId, summary);
+          }
+        }
       } catch {
         break;
       }
@@ -781,6 +1116,10 @@ export class RelayTransport {
       this.dropped += 1;
       this.clearConfirmation(entry);
       this.unconfirmed.delete(key);
+      // The line is gone from the view; learn what the text really carries and
+      // let the repair pass publish the update from the document instead.
+      this.refreshTextSummaries();
+      this.requestRepairCheck();
       return;
     }
 
@@ -833,7 +1172,7 @@ export class RelayTransport {
         // Fall through to the outbox.
       }
     }
-    this.outbox.push({ line, key: null });
+    this.outbox.push({ line, key: null, docId: null });
   }
 
   private resumeConfirmations(): void {
@@ -879,14 +1218,25 @@ export class RelayTransport {
       clearTimeout(this.lostLineTimer);
       this.lostLineTimer = null;
     }
+    if (this.repairCheckTimer !== null) {
+      clearTimeout(this.repairCheckTimer);
+      this.repairCheckTimer = null;
+    }
     this.clearUnconfirmed();
     this.clearDocuments();
+    this.textSummaries.clear();
+    this.recordSummaries.clear();
+    this.repairStates.clear();
+    this.warnedRepair.clear();
+    this.repairNeeded = false;
     this.lastText = "";
     this.lineCount = 0;
     this.applied = 0;
     this.skipped = 0;
     this.retries = 0;
     this.dropped = 0;
+    this.repairCount = 0;
+    this.stuckRepairs = 0;
     this.loaded = false;
   }
 
