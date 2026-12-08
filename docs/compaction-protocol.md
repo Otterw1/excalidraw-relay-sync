@@ -858,16 +858,19 @@ holder is live.
 
 - **`src/relay/RelayLogCodec.ts`** — add `CONTROL_DOC_ID` and `isControlDoc()`.
   No grammar change.
-- **`src/relay/LogCompaction.ts`** — unchanged. `documents()` already includes
-  every doc, and the epoch entry is appended to the control doc before the
-  snapshot is built, so the snapshot encodes it without a new argument.
+- **`src/relay/LogCompaction.ts`** — phase 1 only exports
+  `EMPTY_UPDATE_BYTES`, so the repair pass can tell a delta with nothing to
+  publish from one that still carries a delete set. Otherwise unchanged:
+  `documents()` already includes every doc, and the epoch entry is appended to
+  the control doc before the snapshot is built, so the snapshot encodes it
+  without a new argument.
 - **`src/relay/CompactionProtocol.ts`** (new) — phase 1 implements `S(d)`,
   `T(d)` with struct ranges, range arithmetic, the unsent set and the repair
   delta. Later phases add
   coverage, the base audit, the roster fold, the epoch, the freeze flag (the
   transport asks `isFrozen()` from its flush, drain and retry paths), and the
   proposal/ack state machine. Keeping it out of `RelayTransport.ts` matters:
-  that class is already about 900 lines and owns batching, replay and retries.
+  that class is already over 1,200 lines and owns batching, replay and retries.
 - **`src/relay/RelayTransport.ts`** — phase 1 adds `documentStates()`,
   `repair()`, the per-record decode cache that answers "what does this text
   record carry" (struct extents and delete set), and the deferred repair

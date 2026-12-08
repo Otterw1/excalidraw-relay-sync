@@ -29,7 +29,8 @@ export const LOG_HEADER =
  * A NUL byte cannot occur in an Obsidian vault path, so this document can
  * never collide with a drawing. It travels as an ordinary record, which keeps
  * the line grammar unchanged and lets old clients snapshot it without knowing
- * what it means.
+ * what it means. Nothing reads or writes this document yet: it is reserved for
+ * the protocol's later phases.
  */
 export const CONTROL_DOC_ID = "\u0000synqra-relay/control";
 

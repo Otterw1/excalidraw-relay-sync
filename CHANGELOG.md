@@ -46,9 +46,6 @@ Notable changes to Synqra Relay. The plugin has no tagged release yet.
   reported instead of retried forever.
   Epochs, peer acknowledgements and the coordinated clear are still
   design-only.
-
-### Documented
-
 - **Multi-device compaction protocol (phase 1 shipped; clear protocol design
   only).** [docs/compaction-protocol.md](docs/compaction-protocol.md) specifies
   epochs, acknowledgements, the repair of a device's unsent history, and the

@@ -497,8 +497,8 @@ chooser. Backups are stored under
   this gap is designed, not shipped. See
   [docs/compaction-protocol.md](docs/compaction-protocol.md). Every clear
   writes and verifies a local backup, verifies the compacted text against the
-  live documents, and rolls back when the view does not hold it. The append-only history is
-  discarded; the drawing files are unchanged.
+  live documents, and rolls back when the view does not hold it. The
+  append-only history is discarded; the drawing files are unchanged.
 - **Backups are local to this device.** They are written to the plugin's
   configuration folder, which normally sits outside the folders Relay shares;
   the plugin cannot verify that, so keep the configuration folder unshared.
